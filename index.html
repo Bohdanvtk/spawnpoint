@@ -503,6 +503,71 @@
   #globe { width:260px; height:260px; margin:6px auto 4px; display:block; cursor:grab; filter:drop-shadow(0 18px 30px rgba(66,133,244,.25)); }
   .cities { display:flex; flex-wrap:wrap; gap:7px; justify-content:center; margin:8px 0 4px; }
 
+  /* ---------- hub tabs (Quests / Events / Rewards) ---------- */
+  .tabs { display:flex; background:rgba(120,120,128,.12); border-radius:12px; padding:3px; gap:2px; margin:0 0 16px; }
+  .tabs button { flex:1; border:0; background:transparent; border-radius:10px; padding:9px 6px; font:inherit; font-size:.88rem; font-weight:700; color:#1c1c1e; cursor:pointer; transition:all .25s; }
+  .tabs button.on { background:#fff; box-shadow:0 3px 10px rgba(0,0,0,.12); }
+  .topbtns { display:flex; gap:6px; }
+  .pillbtn { height:42px; padding:0 14px; border-radius:999px; border:0; cursor:pointer; font:inherit; font-weight:700; font-size:.85rem; color:#1c1c1e;
+    background:rgba(255,255,255,.92); box-shadow:0 6px 18px rgba(60,40,120,.18); display:flex; align-items:center; gap:6px; }
+  .pillbtn .dotlive { width:8px; height:8px; border-radius:50%; background:#ff3b30; box-shadow:0 0 8px #ff3b30; animation:blink 1.2s infinite; }
+  @media (max-width:760px) { .pillbtn .lbl, #questBtn .lbl { display:none; } .pillbtn, #questBtn { padding:0 12px; } }
+
+  /* events */
+  .evhero { border-radius:22px; padding:16px; color:#fff; margin-bottom:12px; background:linear-gradient(135deg,#4285f4,#9b72cb 55%,#d96570); box-shadow:0 10px 30px rgba(66,133,244,.35); position:relative; overflow:hidden; }
+  .evhero::after { content:""; position:absolute; width:220px; height:220px; right:-60px; top:-90px; border-radius:50%; background:rgba(255,255,255,.12); }
+  .evhero b { font-size:1.15rem; } .evhero small { opacity:.85; }
+  .livebadge { display:inline-flex; align-items:center; gap:6px; font-size:.7rem; font-weight:800; letter-spacing:.1em; background:rgba(255,255,255,.22); padding:4px 9px; border-radius:999px; margin-bottom:8px; }
+  .livebadge::before { content:""; width:7px; height:7px; border-radius:50%; background:#fff; animation:blink 1s infinite; }
+  .tl { position:relative; margin:6px 0 10px 8px; padding-left:18px; border-left:2px solid rgba(120,120,128,.2); }
+  .tli { position:relative; padding:9px 12px; margin:0 0 8px; border-radius:14px; background:#fff; box-shadow:0 3px 12px rgba(60,40,120,.08); animation:qIn .45s both; display:flex; gap:10px; align-items:center; }
+  .tli::before { content:""; position:absolute; left:-25px; top:50%; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:#c7c7cc; border:2px solid #fff; }
+  .tli.now { box-shadow:0 0 0 2.5px #007AFF, 0 8px 20px rgba(0,122,255,.2); }
+  .tli.now::before { background:#007AFF; box-shadow:0 0 0 4px rgba(0,122,255,.25); }
+  .tli.past { animation:none; opacity:.4; }
+  .tli .tm { font-weight:800; font-size:.8rem; color:#007AFF; min-width:44px; }
+  .tli .tt { flex:1; font-size:.85rem; line-height:1.3; } .tli .tt small { color:var(--muted); display:block; }
+  .tli .add { border:0; border-radius:999px; padding:6px 10px; font:inherit; font-size:.75rem; font-weight:700; background:rgba(0,122,255,.1); color:#007AFF; cursor:pointer; }
+  .nowtag { font-size:.62rem; font-weight:800; color:#fff; background:#ff3b30; padding:2px 6px; border-radius:6px; margin-left:4px; }
+  .gemev { border-radius:18px; padding:14px; background:linear-gradient(90deg,rgba(66,133,244,.08),rgba(217,101,112,.08)); margin-top:8px; }
+  .srcs { font-size:.7rem; color:var(--muted); margin-top:6px; } .srcs a { color:var(--muted); }
+
+  /* rewards */
+  .bizz { border-radius:18px; padding:12px 14px; font-size:.82rem; line-height:1.45; background:rgba(52,199,89,.1); margin-bottom:12px; }
+  .rw { display:flex; gap:12px; align-items:center; padding:14px; border-radius:20px; background:#fff; margin-bottom:10px; box-shadow:0 4px 16px rgba(60,40,120,.08); animation:qIn .45s both; }
+  .rw .ri { width:48px; height:48px; border-radius:14px; display:grid; place-items:center; font-size:1.5rem; background:var(--c); flex:0 0 auto; }
+  .rw .rt { flex:1; min-width:0; } .rw .rt b { display:block; font-size:.95rem; } .rw .rt small { color:var(--muted); font-size:.75rem; }
+  .rw .rbar { height:6px; border-radius:6px; background:rgba(120,120,128,.15); margin-top:6px; overflow:hidden; }
+  .rw .rbar i { display:block; height:100%; background:linear-gradient(90deg,#34c759,#00c7be); border-radius:6px; transition:width 1s; }
+  .rw.locked .ri { filter:grayscale(.7); opacity:.7; }
+  .rw button { flex:0 0 auto; }
+  #coupon { position:fixed; inset:0; z-index:1250; display:none; place-items:center; padding:16px; background:rgba(20,16,40,.35); backdrop-filter:blur(6px); }
+  #coupon.open { display:grid; }
+  .cp { width:min(340px,100%); border-radius:28px; background:#fff; padding:24px; text-align:center; animation:cpIn .6s cubic-bezier(.3,1.5,.5,1) both; box-shadow:0 30px 80px rgba(0,0,0,.3); }
+  @keyframes cpIn { from { transform:rotateY(90deg) scale(.8); opacity:0; } to { transform:none; opacity:1; } }
+  .cp .big { font-size:3rem; } .cp h3 { margin:6px 0 2px; font-size:1.3rem; } .cp .pt { color:var(--muted); font-size:.85rem; }
+  .cp canvas { width:170px; height:170px; margin:16px auto 8px; display:block; image-rendering:pixelated; }
+  .cp .code { font-family:ui-monospace, Menlo, monospace; font-weight:800; letter-spacing:.15em; font-size:1.05rem; }
+  .cp .dash { border-top:2px dashed rgba(120,120,128,.25); margin:14px -24px; }
+  .cp small { color:var(--muted); font-size:.72rem; }
+
+  /* photo check-in sheet */
+  #photo { position:fixed; inset:0; z-index:1200; display:none; place-items:center; padding:16px; background:rgba(244,241,251,.5); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  #photo.open { display:grid; }
+  .psheet { width:min(460px,100%); padding:22px; border-radius:28px; animation:qIn .45s cubic-bezier(.3,1.4,.5,1) both; }
+  .psheet h2 { margin:0; font-size:1.6rem; font-weight:800; letter-spacing:-.03em; }
+  .drop { position:relative; display:grid; place-items:center; min-height:220px; margin:14px 0; border-radius:22px; border:2.5px dashed rgba(0,122,255,.35);
+    background:rgba(0,122,255,.04); cursor:pointer; overflow:hidden; transition:all .2s; }
+  .drop.over { background:rgba(0,122,255,.12); border-color:#007AFF; transform:scale(1.02); }
+  .drop .dz { text-align:center; display:flex; flex-direction:column; gap:4px; color:#1c1c1e; } .drop .dz span { color:var(--muted); font-size:.8rem; }
+  .drop img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; animation:poiIn .4s both; }
+  .scanline { position:absolute; left:0; right:0; height:90px; top:-90px; background:linear-gradient(180deg, transparent, rgba(155,114,203,.55), rgba(66,133,244,.75)); mix-blend-mode:screen; }
+  .drop.scan .scanline { animation:scan 1.3s ease-in-out infinite; }
+  .drop.scan::after { content:"✦ Gemini Vision is looking…"; position:absolute; bottom:12px; left:50%; transform:translateX(-50%); background:rgba(255,255,255,.92); padding:7px 14px; border-radius:999px; font-size:.8rem; font-weight:700; white-space:nowrap; }
+  @keyframes scan { from { top:-90px; } to { top:100%; } }
+  .pres { border-radius:16px; padding:12px 14px; margin-bottom:12px; font-size:.9rem; animation:qIn .4s both; }
+  .pres.ok { background:rgba(52,199,89,.12); color:#1f7a3a; } .pres.bad { background:rgba(255,59,48,.1); color:#b3261e; }
+
   /* category filter bar */
   #filters { position:fixed; z-index:999; top:70px; left:50%; transform:translateX(-50%); display:none; gap:8px; padding:4px; max-width:calc(100vw - 24px); overflow-x:auto; scrollbar-width:none; }
   #filters.show { display:flex; }
@@ -569,7 +634,11 @@
       <div class="bar"><i id="xpfill"></i></div>
       <div class="xp" id="xptext">0 XP</div>
     </div>
-    <button id="questBtn" title="Quest lines">🏆 Quests</button>
+    <div class="topbtns">
+      <button class="pillbtn" id="eventsBtn" title="Live events today"><span class="dotlive"></span><span class="lbl">Events</span></button>
+      <button class="pillbtn" id="rewardsBtn" title="Rewards &amp; partner deals">🎁<span class="lbl">Rewards</span></button>
+      <button id="questBtn" title="Quest lines">🏆<span class="lbl">Quests</span></button>
+    </div>
     <button class="iconbtn glass" id="editBtn" title="Change my wishes">✎</button>
     <button class="iconbtn glass" id="gear" title="Settings">⚙</button>
   </div>
@@ -591,6 +660,17 @@
 <div id="account" class="glass"></div>
 <div id="filters"></div>
 <div id="quests"><div class="qsheet glass" id="qsheet"></div></div>
+<div id="coupon"></div>
+<div id="photo"><div class="psheet glass">
+  <div class="qhead"><div><h2>Check in</h2><div class="sub" id="pSub"></div></div><button class="qclose" data-pclose>✕</button></div>
+  <label class="drop" id="pDrop">
+    <input type="file" accept="image/*" capture="environment" id="pFile" hidden>
+    <div class="dz"><div style="font-size:2.6rem">📸</div><b>Take or upload a photo</b><span>Tap, or drag &amp; drop · JPG / PNG</span></div>
+    <img id="pImg" alt="" hidden><div class="scanline"></div>
+  </label>
+  <div id="pResult"></div>
+  <button class="btn primary go" id="pGo" disabled>✦ Verify with Gemini Vision</button>
+</div></div>
 <div id="feed"></div>
 <div id="info" class="glass">
   <span id="infoCity">Linz</span>
@@ -1299,7 +1379,7 @@ $('#card').addEventListener('click', e => {
   if (b.dataset.act === 'route') startRoute(sel);
   if (b.dataset.act === 'end') { endRoute(); renderMarkers(false); renderCard(); }
   if (b.dataset.act === 'next') { const n = state.missions.findIndex(x => visible(x) && !state.done[x.id]); if (n >= 0) select(n); else if (!state.activeQuest) generate(true); else openQuests(); }
-  if (b.dataset.act === 'proof') $('#proofInput').click();
+  if (b.dataset.act === 'proof') openPhoto(m);
 });
 $('#proofInput').addEventListener('change', async e => {
   const file = e.target.files?.[0]; e.target.value = '';
@@ -1817,6 +1897,188 @@ renderCard = function () {
   const v = $('#card .verdict.ok, #card .verdict.bad'); if (v && !v.textContent.includes('Gemini')) v.insertAdjacentHTML('afterbegin', '<b class="gem">✦ Gemini Vision · </b>');
 };
 gemLog('ready');
+
+/* =====================================================================
+   HUB: Quests · Events · Rewards
+   ===================================================================== */
+let hubTab = 'quests';
+const tabsHTML = () => `<div class="tabs">${[['quests', '🏆 Quests'], ['events', '🎟 Events'], ['rewards', '🎁 Rewards']]
+  .map(([k, l]) => `<button data-tab="${k}" class="${hubTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+function renderHub() {
+  if (hubTab === 'quests') renderQuests();
+  else $('#qsheet').innerHTML = hubTab === 'events' ? eventsHTML() : rewardsHTML();
+  $('#qsheet .qhead').insertAdjacentHTML('afterend', tabsHTML());
+  if (hubTab === 'rewards') requestAnimationFrame(() => $$('#qsheet .rbar i').forEach(i => i.style.width = i.dataset.w));
+}
+function openHub(tab) {
+  hubTab = tab || hubTab;
+  if (!QUESTS.length) buildQuests();
+  renderHub(); $('#quests').classList.add('open');
+  $('#qsheet').animate([{ transform: 'translateY(40px) scale(.95)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.9,.3,1.15)' });
+}
+openQuests = () => openHub('quests');
+$('#eventsBtn').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, '#ff3b30', 12, 50); openHub('events'); });
+$('#rewardsBtn').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, '#34c759', 12, 50); openHub('rewards'); });
+
+/* ---------- Events: real DevFest Linz 2026 agenda + Gemini-with-Google-Search ---------- */
+const DEVFEST = [
+  ['08:00', '08:45', 'Registration, coffee & breakfast', ''], ['08:45', '09:00', 'DevFest Linz 2026 opening', ''],
+  ['09:00', '09:10', 'Intro: Bernd Greifeneder, CTO Dynatrace', ''],
+  ['09:20', '10:00', 'The Agentic Web · Beyond the Chatbox: On-Device AI', 'Kasper Kulikowski · Marcel Bagemihl'],
+  ['10:10', '10:50', 'The (Abundant) State of the Web · Responsible AI · Evaluating AI with Observability', 'Jad Joubran · Kristine Kajaia · Indermohan Singh'],
+  ['10:50', '11:20', 'Coffee break', ''],
+  ['11:20', '12:00', 'Auto-Patching Vulnerabilities with CodeMender AI · Game Over for Hallucinations (Gemini)', 'Marton Kodok · Manuel A. Ledezma Falcon'],
+  ['12:10', '12:50', 'Kafka & Java: Re-decide It · Full Stack with Flutter', 'Ahmed ElGamal · Nemanja Stošić'],
+  ['12:50', '14:00', 'Lunch', ''],
+  ['14:00', '14:40', 'Debugging with AI + Observability · The Cost of 12 Bytes in JS', 'Thomas Klambauer · Sergey Zelenov'],
+  ['14:40', '15:10', 'Coffee break · Vibe Lounge pitch sign-up closes 15:30', ''],
+  ['15:10', '15:50', 'Code Generation & Review with AI · Physics of Voice · Android first, iOS by Claude', 'Vladyslav Kravchenko · Andrii Khrystian · Rene Ferrari'],
+  ['16:00', '16:40', 'Building Human-Machine Teams · Ape, AI, and App Success', 'Ilya Kaznacheev · Viktor Arsovski'],
+  ['16:50', '17:10', 'Closing remarks', ''], ['17:10', '20:00', 'Networking & after-party', '']
+];
+const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+let gemEvents = null, gemEventsLoading = false, gemEventsErr = '';
+function eventsHTML() {
+  const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+  const isToday = now.getFullYear() === 2026 && now.getMonth() === 10 && now.getDate() === 26;
+  const cur = DEVFEST.find(e => isToday && nm >= toMin(e[0]) && nm < toMin(e[1]));
+  const items = DEVFEST.map((e, i) => {
+    const past = isToday && nm >= toMin(e[1]), isNow = cur === e;
+    return `<div class="tli${past ? ' past' : ''}${isNow ? ' now' : ''}" style="animation-delay:${i * 35}ms"><span class="tm">${e[0]}</span>
+      <span class="tt">${esc(e[2])}${isNow ? '<span class="nowtag">NOW</span>' : ''}${e[3] ? `<small>${esc(e[3])}</small>` : ''}</span>
+      ${past ? '' : `<button class="add" data-ev="${i}">+ Map</button>`}</div>`;
+  }).join('');
+  const g = gemEventsLoading ? `<div class="gemev"><b class="gem">✦ Gemini</b> is searching Google for events in ${esc((state.profile?.city || 'Linz').split(',')[0])} today…</div>`
+    : gemEvents ? `<div class="gemev"><b class="gem">✦ Found by Gemini + Google Search</b>${gemEvents.list.map((e, i) => `
+        <div class="tli" style="margin-top:8px"><span class="tm">${esc(e.time || 'today')}</span><span class="tt">${esc(e.title)}<small>${esc(e.venue || '')}</small></span>${e.lat ? `<button class="add" data-gev="${i}">+ Map</button>` : ''}</div>`).join('')}
+        ${gemEvents.sources.length ? `<div class="srcs">Sources: ${gemEvents.sources.map(s => `<a href="${esc(s.uri)}" target="_blank" rel="noopener">${esc(s.title || 'link')}</a>`).join(' · ')}</div>` : ''}</div>`
+    : `<button class="btn primary go" data-gemev style="margin-top:6px">✦ Find more events today with Gemini + Google Search</button>${gemEventsErr ? `<div class="err">${esc(gemEventsErr)}</div>` : ''}`;
+  return `<div class="qhead"><div><h2>Events</h2><div class="sub">What's happening around you today. Join and earn XP.</div></div><button class="qclose" data-qclose>✕</button></div>
+    <div class="evhero"><div class="livebadge">${cur ? 'LIVE NOW' : 'TODAY'}</div><br><b>DevFest Linz 2026</b><br><small>Dynatrace Engineering HQ · Build, Secure, Scale · 08:00–20:00</small>
+      ${cur ? `<div style="margin-top:8px;font-weight:700">▶ ${esc(cur[2])}</div>` : ''}</div>
+    <div class="tl">${items}</div>${g}`;
+}
+async function findEventsWithGemini() {
+  gemEventsLoading = true; gemEventsErr = ''; renderHub();
+  try {
+    const city = state.profile?.city || 'Linz, Austria';
+    const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const { text, grounding, model } = await gemini({ search: true,
+      system: `You find REAL public events happening in ${city} today (${today}) using Google Search: concerts, meetups, markets, sports, exhibitions, student events. Never invent events. Respond ONLY with JSON: {"events":[{"title":"","venue":"","time":"HH:MM or 'all day'","lat":48.3,"lng":14.29}]} with 3-6 events and approximate venue coordinates.`,
+      parts: [{ text: `Events in ${city} today, ${today}.` }] });
+    const d = parseJSON(text);
+    gemEvents = { list: (d.events || []).slice(0, 6), sources: (grounding?.groundingChunks || []).map(c => c.web).filter(Boolean).slice(0, 4) };
+    state.model = model || state.model; gemLog(`${gemEvents.list.length} events found via Google Search`);
+  } catch (e) {
+    gemEventsErr = /quota|billing|exhausted|429/i.test(e.message)
+      ? 'Live Google Search needs the paid Gemini tier on this key. Activate the DevFest Google AI credits and it works instantly. The DevFest agenda above is live.'
+      : '⚠ ' + e.message;
+  }
+  gemEventsLoading = false; if (hubTab === 'events') renderHub();
+}
+function addEventMission(title, sub, lat, lng, xp, venue) {
+  const id = 'ev_' + hash(title + lat);
+  if (!state.missions.some(m => m.id === id)) state.missions.push({ id, title, category: 'Tech', emoji: '🎟', place: venue, mapsQuery: `${venue}, Linz`, lat, lng,
+    objective: sub, tip: '', phrase: '', minutes: 40, cost: 'free', xp, real: true });
+  state.activeQuest = null; filter.clear(); save();
+  $('#quests').classList.remove('open');
+  sel = state.missions.findIndex(m => m.id === id);
+  banner('🎟 EVENT ADDED', title.toUpperCase().slice(0, 40), false); confetti();
+  renderAll(false); renderFilters(); select(sel);
+}
+
+/* ---------- Rewards: partner deals unlocked with XP (business model) ---------- */
+function rewardList() {
+  const qp = id => QUESTS.find(x => x.id === id)?.places[0];
+  const list = [{ icon: '🎖', c: 'linear-gradient(135deg,#4285f4,#d96570)', title: 'DevFest pin & badge', partner: 'GDG Linz · Vibe Lounge', need: 0, real: true, how: 'Show your build to a Vibe Lounge mentor' }];
+  const add = (id, icon, c, title, need) => { const p = qp(id); if (p) list.push({ icon, c, title, partner: p.n, need, poi: p }); };
+  add('coffee', '☕', '#f3d9b8', 'Free size upgrade on any coffee', 150);
+  add('asian', '🍜', '#ffd6b8', '-15% on your first bowl', 300);
+  add('pizza', '🍕', '#ffc9c4', '2-for-1 pizza slice', 600);
+  add('fit', '💪', '#c9f5df', 'Free trial day', 900);
+  add('culture', '🏛', '#ddd3ff', '-20% on a ticket', 1200);
+  return list;
+}
+function rewardsHTML() {
+  const xp = state.xp;
+  return `<div class="qhead"><div><h2>Rewards</h2><div class="sub">You have <b class="gem">${xp} XP</b>. Explore more, unlock real deals.</div></div><button class="qclose" data-qclose>✕</button></div>
+    <div class="bizz">💼 <b>How it works:</b> local businesses pay for <b>verified</b> new visitors. Every check-in is verified by <b class="gem">✦ Gemini Vision</b>, so no fake visits. Players get deals, newcomers find places, businesses get customers.</div>
+    ${rewardList().map((r, i) => {
+      const ok = xp >= r.need, pct = r.need ? Math.min(100, xp / r.need * 100) : 100;
+      return `<div class="rw${ok ? '' : ' locked'}" style="animation-delay:${i * 50}ms"><div class="ri" style="--c:${r.c};background:${r.c}">${r.icon}</div>
+        <div class="rt"><b>${esc(r.title)}</b><small>${esc(r.partner)}${r.how ? ' · ' + esc(r.how) : ` · unlocks at ${r.need} XP`}</small>
+        ${r.need ? `<div class="rbar"><i style="width:0" data-w="${pct}%"></i></div>` : ''}</div>
+        ${ok ? `<button class="btn primary" data-coupon="${i}">Use</button>` : `<button class="btn" disabled>🔒 ${r.need - xp}</button>`}</div>`;
+    }).join('')}
+    <div style="text-align:center;font-size:.72rem;color:var(--muted);margin-top:6px">Beta: sample partner offers for the demo.</div>`;
+}
+function drawQR(cv, seed) {
+  const n = 25, s = cv.width / n, ctx = cv.getContext('2d'); let h = hash(seed);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.width); ctx.fillStyle = '#17142a';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { h = (h * 1103515245 + 12345) >>> 0; if ((h >>> 16) & 1) ctx.fillRect(x * s, y * s, s, s); }
+  [[0, 0], [n - 7, 0], [0, n - 7]].forEach(([x, y]) => { ctx.fillStyle = '#17142a'; ctx.fillRect(x * s, y * s, 7 * s, 7 * s); ctx.fillStyle = '#fff'; ctx.fillRect((x + 1) * s, (y + 1) * s, 5 * s, 5 * s); ctx.fillStyle = '#17142a'; ctx.fillRect((x + 2) * s, (y + 2) * s, 3 * s, 3 * s); });
+}
+function showCoupon(i) {
+  const r = rewardList()[i]; if (!r) return;
+  const code = 'SPWN-' + hash(r.title + (account?.name || '')).toString(36).toUpperCase().slice(0, 6);
+  $('#coupon').innerHTML = `<div class="cp"><div class="big">${r.icon}</div><h3>${esc(r.title)}</h3><div class="pt">${esc(r.partner)}</div>
+    <canvas id="qr" width="250" height="250"></canvas><div class="code">${code}</div>
+    <div class="dash"></div><small>Show this at the counter · valid today · ${esc(account?.name || 'Player')}</small>
+    ${r.poi ? `<button class="btn primary go" data-cgo="${i}" style="margin-top:14px">Route there</button>` : ''}
+    <button class="btn go" data-cclose style="margin-top:8px">Done</button></div>`;
+  drawQR($('#qr'), code); $('#coupon').classList.add('open'); confetti();
+}
+$('#coupon').addEventListener('click', e => {
+  if (e.target.id === 'coupon' || e.target.closest('[data-cclose]')) { $('#coupon').classList.remove('open'); return; }
+  const g = e.target.closest('[data-cgo]');
+  if (g) { const r = rewardList()[Number(g.dataset.cgo)]; $('#coupon').classList.remove('open'); addPoiMission(r.poi, {}); setTimeout(() => startRoute(sel), 400); }
+});
+$('#quests').addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]'); if (t) { hubTab = t.dataset.tab; renderHub(); return; }
+  if (e.target.closest('[data-gemev]')) { findEventsWithGemini(); return; }
+  const ev = e.target.closest('[data-ev]');
+  if (ev) { const d = DEVFEST[Number(ev.dataset.ev)]; addEventMission(d[2].split(' · ')[0], `DevFest Linz 2026 · ${d[0]}–${d[1]} · ${d[3] || 'Dynatrace HQ'}`, DEFAULT_SPAWN.lat, DEFAULT_SPAWN.lng, 250, 'Dynatrace Engineering HQ'); return; }
+  const gv = e.target.closest('[data-gev]');
+  if (gv) { const d = gemEvents.list[Number(gv.dataset.gev)]; addEventMission(d.title, `${d.time || 'Today'} · ${d.venue || ''} (found by Gemini + Google Search)`, Number(d.lat), Number(d.lng), 200, d.venue || d.title); return; }
+  const cp = e.target.closest('[data-coupon]'); if (cp) { showCoupon(Number(cp.dataset.coupon)); return; }
+}, true);
+
+/* ---------- Photo check-in sheet with Gemini Vision ---------- */
+let photoMission = null, photoFile = null;
+function openPhoto(m) {
+  photoMission = m; photoFile = null;
+  $('#pSub').textContent = `📍 ${m.place} · ${m.objective}`;
+  $('#pImg').hidden = true; $('#pImg').removeAttribute('src'); $('#pResult').innerHTML = ''; $('#pGo').disabled = true;
+  $('#pDrop').classList.remove('scan'); $('#photo').classList.add('open');
+}
+function setPhoto(f) {
+  if (!f || !f.type.startsWith('image/')) return;
+  photoFile = f; const img = $('#pImg'); img.src = URL.createObjectURL(f); img.hidden = false; $('#pGo').disabled = false; $('#pResult').innerHTML = '';
+  spring($('#pDrop'), .95);
+}
+$('#pFile').addEventListener('change', e => { setPhoto(e.target.files?.[0]); e.target.value = ''; });
+['dragenter', 'dragover'].forEach(t => $('#pDrop').addEventListener(t, e => { e.preventDefault(); $('#pDrop').classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => $('#pDrop').addEventListener(t, e => { e.preventDefault(); $('#pDrop').classList.remove('over'); }));
+$('#pDrop').addEventListener('drop', e => setPhoto(e.dataTransfer.files?.[0]));
+$('#photo').addEventListener('click', e => { if (e.target.id === 'photo' || e.target.closest('[data-pclose]')) $('#photo').classList.remove('open'); });
+$('#pGo').addEventListener('click', async () => {
+  const m = photoMission; if (!m || !photoFile) return;
+  $('#pGo').disabled = true; $('#pDrop').classList.add('scan');
+  try {
+    const b64 = await fileToJpegBase64(photoFile);
+    const { text, model } = await gemini({
+      system: `You are Mira, the mission verifier in SPAWNPOINT. Judge a photo submitted as proof for a city mission. Be lenient and fun: pass if the photo plausibly relates to the objective or the place (sign, building, food, gear, ticket, view, people at an event). Fail only if clearly unrelated. Reply in ${state.profile?.lang || 'English'}. Respond ONLY with JSON: {"passed": true or false, "comment": "one witty sentence about what you see"}`,
+      parts: [{ text: `Mission: ${m.title}\nPlace: ${m.place}\nObjective: ${m.objective}` }, { inlineData: { mimeType: 'image/jpeg', data: b64 } }]
+    });
+    const r = parseJSON(text), ok = r.passed === true || r.passed === 'true';
+    state.verdicts[m.id] = { ok, text: (ok ? '✅ ' : '❌ ') + (r.comment || (ok ? 'Proof accepted.' : 'Not quite.')) }; save();
+    gemLog(`photo ${ok ? 'verified' : 'rejected'} (Vision)`);
+    $('#pDrop').classList.remove('scan');
+    $('#pResult').innerHTML = `<div class="pres ${ok ? 'ok' : 'bad'}"><b class="gem">✦ Gemini Vision</b><br>${esc(r.comment || '')}</div>`;
+    if (ok) setTimeout(() => { $('#photo').classList.remove('open'); complete(m, true); }, 1300);
+    else $('#pGo').disabled = false;
+  } catch (err) { $('#pDrop').classList.remove('scan'); $('#pResult').innerHTML = `<div class="pres bad">⚠ ${esc(err.message)}</div>`; $('#pGo').disabled = false; }
+});
 
 /* ---------- boot ---------- */
 applyAvatar();
