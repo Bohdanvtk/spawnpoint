@@ -1,0 +1,1832 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spawnpoint · Linz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+  :root {
+    --bg:#06070b; --glass:rgba(13,15,24,.72); --glass2:rgba(22,25,38,.85); --line:rgba(255,255,255,.08);
+    --text:#f2f3f8; --muted:#8d93a8; --pink:#ff3d8b; --cyan:#29e0ff; --yellow:#ffd23f; --green:#3dff9a;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--text);
+    font-family:"Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #map { position:fixed; inset:0; background:#0b0d12; }
+  .leaflet-container { background:#0b0d12; font-family:inherit; }
+  .leaflet-control-attribution { background:rgba(0,0,0,.4) !important; color:#666 !important; font-size:10px; }
+  .leaflet-control-attribution a { color:#888 !important; }
+  /* vignette over map */
+  #map::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:400;
+    background:radial-gradient(ellipse at center, transparent 45%, rgba(6,7,11,.75) 100%); }
+
+  .glass { background:var(--glass); backdrop-filter:blur(16px) saturate(140%); -webkit-backdrop-filter:blur(16px) saturate(140%);
+    border:1px solid var(--line); border-radius:18px; box-shadow:0 10px 40px rgba(0,0,0,.45); }
+
+  /* top bar */
+  .top { position:fixed; top:16px; left:16px; right:16px; z-index:1000; display:flex; justify-content:space-between; gap:10px; pointer-events:none; }
+  .top > * { pointer-events:auto; }
+  .brand { padding:10px 16px; display:flex; align-items:center; gap:10px; }
+  .brand b { font-weight:700; letter-spacing:.14em; font-size:.95rem;
+    background:linear-gradient(90deg,var(--pink),var(--yellow)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .brand span { color:var(--muted); font-size:.8rem; }
+  .right { display:flex; gap:8px; align-items:center; }
+  .hud { padding:9px 14px; display:flex; align-items:center; gap:10px; min-width:220px; }
+  .hud .lvl { font-size:.78rem; font-weight:600; color:var(--yellow); white-space:nowrap; }
+  .bar { flex:1; height:6px; border-radius:9px; background:rgba(255,255,255,.08); overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--cyan),var(--green)); transition:width .7s cubic-bezier(.2,.8,.2,1); }
+  .hud .xp { font-size:.72rem; color:var(--muted); white-space:nowrap; }
+  .iconbtn { width:42px; height:42px; display:grid; place-items:center; cursor:pointer; color:var(--text); font-size:1.05rem; }
+
+  /* settings */
+  #settings { position:fixed; top:72px; right:16px; z-index:1001; width:min(340px, calc(100vw - 32px)); padding:16px; display:none; }
+  #settings.open { display:block; }
+  #settings label { display:block; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:10px 0 6px; }
+  input[type=text], input[type=password], textarea, select {
+    width:100%; background:rgba(255,255,255,.04); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:10px 12px; font:inherit; font-size:.9rem; outline:none; }
+  input:focus, textarea:focus, select:focus { border-color:rgba(255,61,139,.6); }
+  select option { background:#11131c; }
+  .row3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .check { display:flex; gap:8px; align-items:center; font-size:.85rem; color:var(--muted); margin-top:12px; }
+
+  .btn { border:1px solid var(--line); background:rgba(255,255,255,.05); color:var(--text); border-radius:12px; padding:10px 14px;
+    font:inherit; font-size:.88rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; white-space:nowrap; transition:transform .15s, background .15s; }
+  .btn:hover { background:rgba(255,255,255,.09); }
+  .btn:active { transform:scale(.97); }
+  .btn.primary { background:linear-gradient(90deg,var(--pink),#ff7a3d); border:0; color:#fff; box-shadow:0 6px 24px rgba(255,61,139,.35); }
+  .btn:disabled { opacity:.5; cursor:wait; }
+  .btn.sm { padding:8px 11px; font-size:.8rem; }
+
+  /* onboarding */
+  #onboard { position:fixed; inset:0; z-index:1100; display:grid; place-items:center; padding:16px; background:rgba(6,7,11,.45); transition:opacity .4s; }
+  #onboard.hide { opacity:0; pointer-events:none; }
+  .ob { width:min(520px,100%); padding:26px; max-height:calc(100vh - 32px); overflow:auto; }
+  .ob .kicker { font-size:.72rem; letter-spacing:.3em; color:var(--pink); font-weight:700; }
+  .ob h1 { margin:8px 0 6px; font-size:clamp(1.6rem,4vw,2.1rem); line-height:1.1; font-weight:700; }
+  .ob p { margin:0 0 18px; color:var(--muted); font-size:.95rem; }
+  .ob label.l { display:block; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:16px 0 8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:7px; }
+  .chip { border:1px solid var(--line); background:rgba(255,255,255,.04); color:var(--text); border-radius:999px; padding:7px 12px; font:inherit; font-size:.85rem; cursor:pointer; transition:all .15s; }
+  .chip.on { border-color:var(--pink); background:rgba(255,61,139,.16); box-shadow:0 0 18px rgba(255,61,139,.25); }
+  textarea { min-height:64px; resize:none; }
+  .ob .go { width:100%; margin-top:20px; padding:14px; font-size:1rem; }
+  .ob .alt { display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:8px; }
+  .link { background:none; border:0; color:var(--muted); font:inherit; font-size:.82rem; cursor:pointer; text-decoration:underline; padding:0; }
+  .err { margin-top:12px; color:#ff9db8; font-size:.85rem; white-space:pre-wrap; }
+
+  /* markers */
+  .me { position:relative; width:22px; height:22px; }
+  .me b { position:absolute; inset:3px; border-radius:50%; background:var(--pink); border:3px solid #fff; box-shadow:0 0 18px var(--pink); }
+  .me::before, .me::after { content:""; position:absolute; inset:0; border-radius:50%; border:2px solid var(--pink); animation:ping 2.2s infinite; }
+  .me::after { animation-delay:1.1s; }
+  @keyframes ping { from { transform:scale(1); opacity:.9; } to { transform:scale(4); opacity:0; } }
+  .me .radar { position:absolute; left:50%; top:50%; width:0; height:0; border-radius:50%; transform:translate(-50%,-50%);
+    border:2px solid rgba(41,224,255,.7); box-shadow:0 0 30px rgba(41,224,255,.4) inset; display:none; }
+  body.scanning .me .radar { display:block; animation:radar 1.6s infinite ease-out; }
+  @keyframes radar { from { width:0; height:0; opacity:1; } to { width:520px; height:520px; opacity:0; } }
+
+  .pin { position:relative; width:46px; height:46px; border-radius:50%; display:grid; place-items:center; font-size:1.35rem;
+    background:rgba(13,15,24,.9); border:2px solid var(--c); box-shadow:0 0 0 4px rgba(0,0,0,.35), 0 0 22px var(--c);
+    transition:transform .2s; animation:drop .5s cubic-bezier(.2,1.4,.4,1) both; cursor:pointer; }
+  .pin i { position:absolute; top:-6px; right:-6px; min-width:20px; height:20px; border-radius:10px; background:var(--c); color:#07080d;
+    font-style:normal; font-size:.7rem; font-weight:700; display:grid; place-items:center; padding:0 5px; }
+  .pin.sel { transform:scale(1.22); box-shadow:0 0 0 4px rgba(0,0,0,.35), 0 0 36px var(--c), 0 0 0 8px rgba(255,255,255,.08); }
+  .pin.done { filter:grayscale(.2); opacity:.55; }
+  .pin.done i { background:var(--green); }
+  @keyframes drop { from { transform:translateY(-30px) scale(.4); opacity:0; } to { transform:none; opacity:1; } }
+  .route { filter:drop-shadow(0 0 6px rgba(255,61,139,.9)); }
+
+  /* mission card */
+  #card { position:fixed; z-index:1000; left:16px; bottom:16px; width:min(400px, calc(100vw - 32px)); padding:18px;
+    transform:translateY(130%); transition:transform .45s cubic-bezier(.2,.9,.2,1); }
+  #card.show { transform:none; }
+  .mtop { display:flex; justify-content:space-between; align-items:center; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+  .mtop .nav { display:flex; gap:4px; }
+  .mtop .nav button { width:28px; height:28px; border-radius:9px; border:1px solid var(--line); background:rgba(255,255,255,.04); color:var(--text); cursor:pointer; }
+  #card h2 { margin:10px 0 2px; font-size:1.45rem; line-height:1.15; display:flex; gap:10px; align-items:center; }
+  .place { color:var(--cyan); font-size:.9rem; font-weight:500; }
+  .obj { margin:12px 0 0; font-size:.95rem; line-height:1.45; }
+  .tip { margin-top:12px; font-size:.82rem; color:#c9cde0; border-left:2px solid var(--yellow); padding-left:10px; line-height:1.45; }
+  .tip em { display:block; color:var(--yellow); font-style:normal; margin-top:4px; }
+  .meta { display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; }
+  .tag { font-size:.72rem; padding:4px 9px; border-radius:99px; background:rgba(255,255,255,.06); color:#c9cde0; }
+  .tag.xp { background:rgba(255,210,63,.14); color:var(--yellow); font-weight:600; }
+  .acts { display:flex; gap:8px; margin-top:16px; flex-wrap:wrap; }
+  .acts .primary { flex:1; }
+  .verdict { margin-top:12px; font-size:.85rem; padding:9px 11px; border-radius:11px; }
+  .verdict.ok { background:rgba(61,255,154,.1); color:var(--green); }
+  .verdict.bad { background:rgba(255,90,90,.1); color:#ff9a9a; }
+  .verdict.wait { background:rgba(41,224,255,.08); color:var(--cyan); }
+
+  /* radio + dock */
+  #radio { position:fixed; z-index:999; top:76px; left:16px; width:min(380px, calc(100vw - 32px)); padding:12px 14px; font-size:.86rem; line-height:1.45; color:#d6e9ff;
+    opacity:0; transform:translateY(-8px); transition:all .4s; pointer-events:none; }
+  #radio.show { opacity:1; transform:none; pointer-events:auto; }
+  #radio b { color:var(--cyan); letter-spacing:.08em; font-size:.74rem; display:block; margin-bottom:3px; }
+  #dock { position:fixed; z-index:999; right:16px; bottom:16px; display:none; gap:8px; padding:8px; }
+  #dock.show { display:flex; }
+
+  #status { position:fixed; z-index:1200; left:50%; top:76px; transform:translateX(-50%); padding:10px 16px; font-size:.88rem; display:none; align-items:center; gap:10px; }
+  #status.show { display:flex; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--cyan); box-shadow:0 0 12px var(--cyan); animation:blink 1s infinite; }
+  @keyframes blink { 50% { opacity:.25; } }
+
+  #banner { position:fixed; inset:0; z-index:1300; display:none; place-items:center; pointer-events:none; }
+  #banner.show { display:grid; }
+  #banner div { text-align:center; font-weight:700; font-size:clamp(2.2rem,8vw,4.6rem); letter-spacing:.04em; color:var(--yellow);
+    text-shadow:0 0 40px rgba(0,0,0,.9), 0 4px 0 #000; animation:pop 2.4s ease forwards; padding:0 16px; }
+  #banner div.up { color:var(--green); }
+  #banner small { display:block; font-size:.3em; color:#fff; letter-spacing:.22em; margin-top:10px; }
+  @keyframes pop { 0%{transform:scale(.6);opacity:0} 12%{transform:scale(1.07);opacity:1} 22%{transform:scale(1)} 80%{opacity:1} 100%{opacity:0} }
+
+  @media (max-width:640px) {
+    .hud { min-width:0; } .hud .xp { display:none; } .brand span { display:none; }
+    #card { left:8px; right:8px; bottom:8px; width:auto; }
+    #dock { bottom:auto; top:76px; right:16px; }
+    #radio { display:none; }
+  }
+</style>
+<!-- Light, bright, minimal theme (overrides the dark one above) -->
+<style id="light">
+  :root {
+    --bg:#f4f1fb; --glass:rgba(255,255,255,.8); --line:rgba(30,20,60,.08);
+    --text:#17142a; --muted:#7a7690; --pink:#ff2d87; --cyan:#00b4ff; --yellow:#ff9f0a; --green:#00c977; --violet:#7b5cff;
+  }
+  html, body { background:var(--bg); }
+  #map, .leaflet-container { background:#f4f1fb; }
+  .leaflet-tile-pane { filter:saturate(.85) contrast(.97); }
+  #map::after { background:
+    radial-gradient(ellipse at 15% 0%, rgba(255,45,135,.10), transparent 45%),
+    radial-gradient(ellipse at 100% 100%, rgba(0,180,255,.12), transparent 50%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(244,241,251,.7) 100%); }
+  .leaflet-control-attribution { background:rgba(255,255,255,.6) !important; color:#999 !important; }
+  .glass { box-shadow:0 12px 40px rgba(60,40,120,.14), 0 1px 0 rgba(255,255,255,.9) inset; }
+  .brand b { background:linear-gradient(90deg,var(--pink),var(--violet)); -webkit-background-clip:text; background-clip:text; }
+  .hud .lvl { color:var(--violet); }
+  .bar { background:rgba(30,20,60,.08); }
+  .bar i { background:linear-gradient(90deg,var(--pink),var(--violet),var(--cyan)); }
+  input[type=text], input[type=password], textarea, select { background:rgba(30,20,60,.04); }
+  select option { background:#fff; color:var(--text); }
+  .chip { background:rgba(30,20,60,.04); }
+  .chip.on { background:linear-gradient(90deg,rgba(255,45,135,.14),rgba(123,92,255,.14)); border-color:var(--pink); box-shadow:0 6px 18px rgba(255,45,135,.18); }
+  .btn { background:rgba(30,20,60,.05); }
+  .btn:hover { background:rgba(30,20,60,.09); }
+  .btn.primary { background:linear-gradient(90deg,var(--pink),var(--violet)); box-shadow:0 8px 24px rgba(255,45,135,.35); }
+  #onboard { background:rgba(244,241,251,.35); }
+  .ob .kicker { background:linear-gradient(90deg,var(--pink),var(--violet)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+
+  .me b { background:linear-gradient(135deg,var(--pink),var(--violet)); border-color:#fff; box-shadow:0 0 0 4px rgba(255,45,135,.18), 0 6px 16px rgba(123,92,255,.5); }
+  .me::before, .me::after { border-color:var(--pink); }
+  .me .radar { border-color:rgba(123,92,255,.7); box-shadow:0 0 40px rgba(123,92,255,.25) inset; }
+  .pin { background:#fff; box-shadow:0 0 0 5px color-mix(in srgb, var(--c) 18%, transparent), 0 8px 22px color-mix(in srgb, var(--c) 55%, transparent); }
+  .pin.sel { box-shadow:0 0 0 8px color-mix(in srgb, var(--c) 25%, transparent), 0 10px 30px color-mix(in srgb, var(--c) 70%, transparent); }
+  .pin i { color:#fff; }
+  .route { filter:drop-shadow(0 2px 6px rgba(255,45,135,.45)); }
+
+  .place { color:var(--cyan); }
+  .tip { color:#4a4660; border-left-color:var(--yellow); }
+  .tip em { color:#d97800; }
+  .tag { background:rgba(30,20,60,.06); color:#4a4660; }
+  .tag.xp { background:rgba(123,92,255,.12); color:var(--violet); }
+  .mtop .nav button { background:rgba(30,20,60,.04); }
+  .verdict.ok { background:rgba(0,201,119,.12); color:#00995a; }
+  .verdict.bad { background:rgba(255,45,135,.1); color:#d0186a; }
+  .verdict.wait { background:rgba(0,180,255,.1); color:#0088c7; }
+  #radio { color:#3a3652; }
+  #radio b { color:var(--violet); }
+  .dot { background:var(--violet); box-shadow:0 0 12px var(--violet); }
+  .err { color:#d0186a; }
+  #banner div { background:linear-gradient(90deg,var(--pink),var(--violet)); -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:none; filter:drop-shadow(0 4px 18px rgba(255,255,255,.95)) drop-shadow(0 2px 2px rgba(60,40,120,.25)); }
+  #banner div.up { background:linear-gradient(90deg,var(--green),var(--cyan)); -webkit-background-clip:text; background-clip:text; }
+  #banner small { color:var(--text); -webkit-text-fill-color:var(--text); }
+</style>
+<!-- PlayStation x Apple: minimal layout, tile row, pastel map -->
+<style id="ps">
+  html, body { font-family:Inter, -apple-system, "SF Pro Display", system-ui, sans-serif; letter-spacing:-.01em; }
+  .leaflet-tile-pane { filter:sepia(.3) hue-rotate(190deg) saturate(1.5) brightness(1.06) contrast(.95); }
+  #map::after { background:
+    radial-gradient(40% 50% at 10% 10%, rgba(255,170,200,.28), transparent 70%),
+    radial-gradient(40% 50% at 95% 15%, rgba(170,220,255,.32), transparent 70%),
+    radial-gradient(45% 55% at 85% 95%, rgba(190,255,220,.28), transparent 70%),
+    radial-gradient(40% 50% at 5% 95%, rgba(255,225,170,.28), transparent 70%); }
+  .glass { background:rgba(255,255,255,.72); border:1px solid rgba(255,255,255,.7); border-radius:22px; }
+
+  /* top bar: brand + level ring only */
+  .brand { padding:9px 15px; } .brand span { display:none; }
+  .hud { min-width:0; padding:7px 14px 7px 8px; gap:9px; border-radius:999px; }
+  .hud .bar { display:none; }
+  .ring { --p:0; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:.72rem; font-weight:800; color:var(--violet);
+    background:conic-gradient(var(--pink), var(--violet) calc(var(--p)*1%), rgba(30,20,60,.08) 0); position:relative; }
+  .ring::before { content:""; position:absolute; inset:4px; border-radius:50%; background:#fff; }
+  .ring span { position:relative; }
+  .hud .lvl { color:var(--text); font-weight:600; font-size:.8rem; }
+  .hud .xp { display:block; font-size:.72rem; }
+  .iconbtn { border-radius:50%; width:40px; height:40px; }
+  #radio { display:none !important; }
+
+  /* onboarding: one card, one question */
+  .ob { width:min(460px,100%); padding:30px; text-align:center; border-radius:28px; }
+  .ob .kicker { letter-spacing:.25em; font-size:.68rem; }
+  .ob h1 { font-weight:800; letter-spacing:-.03em; font-size:clamp(1.8rem,5vw,2.4rem); }
+  .ob p { margin-bottom:6px; }
+  .ob label.l { text-align:left; }
+  .chips { justify-content:center; }
+  .chip { padding:9px 14px; font-weight:500; }
+  .ob .go { border-radius:999px; padding:16px; font-size:1.05rem; font-weight:700; }
+  details.more { margin-top:14px; text-align:left; }
+  details.more summary { cursor:pointer; color:var(--muted); font-size:.82rem; list-style:none; text-align:center; }
+  details.more summary::-webkit-details-marker { display:none; }
+
+  /* PlayStation-style tile row */
+  #tiles { position:fixed; z-index:1000; left:50%; bottom:22px; transform:translateX(-50%); display:none; align-items:flex-end; gap:12px; padding:10px 12px; border-radius:28px; max-width:calc(100vw - 24px); overflow-x:auto; }
+  #tiles.show { display:flex; }
+  .tile { flex:0 0 auto; width:58px; height:58px; border-radius:18px; border:0; cursor:pointer; position:relative; display:grid; place-items:center; font-size:1.6rem;
+    background:linear-gradient(145deg, color-mix(in srgb, var(--c) 22%, #fff), color-mix(in srgb, var(--c) 45%, #fff));
+    box-shadow:0 6px 16px color-mix(in srgb, var(--c) 35%, transparent); transition:all .25s cubic-bezier(.2,.9,.2,1); }
+  .tile:hover { transform:translateY(-3px); }
+  .tile.sel { width:72px; height:72px; border-radius:22px; font-size:2rem; box-shadow:0 0 0 3px #fff, 0 0 0 6px var(--c), 0 12px 28px color-mix(in srgb, var(--c) 50%, transparent); }
+  .tile.done { opacity:.45; }
+  .tile.done::after { content:"✓"; position:absolute; right:-4px; top:-4px; width:20px; height:20px; border-radius:50%; background:var(--green); color:#fff; font-size:.7rem; font-weight:800; display:grid; place-items:center; }
+  .tile.add { background:rgba(30,20,60,.06); box-shadow:none; color:var(--muted); font-size:1.5rem; }
+
+  /* compact mission card above tiles */
+  .pin { width:40px; height:40px; font-size:1.15rem; }
+  #card { left:50%; bottom:112px; width:min(420px, calc(100vw - 24px)); padding:18px 20px; border-radius:26px;
+    transform:translate(-50%, 30px); opacity:0; pointer-events:none; transition:all .4s cubic-bezier(.2,.9,.2,1); }
+  #card.show { transform:translate(-50%, 0); opacity:1; pointer-events:auto; }
+  .mtop { text-transform:none; letter-spacing:0; font-size:.8rem; font-weight:600; }
+  .pill { padding:4px 10px; border-radius:999px; color:#fff; font-size:.72rem; font-weight:700; }
+  #card h2 { font-size:1.6rem; font-weight:800; letter-spacing:-.03em; margin:12px 0 2px; }
+  .place { font-size:.92rem; color:var(--muted); font-weight:500; }
+  .obj { font-size:1rem; margin-top:10px; }
+  .tip { border:0; padding:0; margin-top:8px; font-size:.82rem; color:var(--muted); }
+  .tip em { color:var(--violet); }
+  .acts .btn { border-radius:999px; padding:13px 16px; font-size:.92rem; }
+  .acts .primary { font-size:1rem; }
+
+  .leaflet-tile-pane { filter:none !important; }
+  .sat { filter:saturate(1.3) contrast(1.06) brightness(1.03); }
+  .streets { opacity:.75 !important; filter:brightness(1.25) saturate(.3) !important; }
+  #map::after { background:
+    radial-gradient(35% 45% at 0% 0%, rgba(255,120,190,.30), transparent 70%),
+    radial-gradient(35% 45% at 100% 0%, rgba(110,190,255,.30), transparent 70%),
+    radial-gradient(35% 45% at 100% 100%, rgba(120,255,200,.26), transparent 70%),
+    radial-gradient(35% 45% at 0% 100%, rgba(255,200,110,.30), transparent 70%) !important; }
+
+  /* in-app route */
+  .eta { margin-top:14px; padding:12px 14px; border-radius:16px; background:rgba(0,122,255,.08); }
+  .eta b { font-size:1.5rem; font-weight:800; color:#007AFF; letter-spacing:-.02em; }
+  .eta span { color:var(--muted); font-weight:600; margin-left:6px; }
+  .eta .step { margin-top:4px; font-size:.92rem; color:var(--text); font-weight:500; }
+  .acts .icon { flex:0 0 auto; width:50px; padding:12px 0; }
+
+  /* extra-simple mode */
+  .hud .lvl, .hud .xp { display:none !important; }
+  .hud { padding:6px !important; }
+  #editBtn { display:none; }
+  #card h2 { margin-top:0; }
+  .obj { color:var(--muted); font-size:.92rem; }
+  .ob .alt, .ob .kicker, .ob label.l { display:none; }
+  .ob p { margin-bottom:16px; }
+  .ob .wish { margin-top:10px; }
+
+  /* Apple-style account: avatar instead of the logo */
+  .brand { display:none !important; }
+  #avatarBtn { width:44px; height:44px; border-radius:50%; border:3px solid #fff; padding:0; cursor:pointer; font-size:1.5rem; display:grid; place-items:center;
+    background:var(--avbg, linear-gradient(135deg,#ffd1e8,#c9b6ff)); box-shadow:0 6px 18px rgba(60,40,120,.25); transition:transform .15s; }
+  #avatarBtn:active { transform:scale(.94); }
+  #account { position:fixed; top:72px; left:16px; z-index:1001; width:min(340px, calc(100vw - 32px)); padding:22px; display:none; text-align:center; border-radius:24px; }
+  #account.open { display:block; }
+  #account .big { width:88px; height:88px; margin:0 auto 10px; border-radius:50%; display:grid; place-items:center; font-size:3rem; border:4px solid #fff;
+    background:var(--avbg); box-shadow:0 8px 24px rgba(60,40,120,.25); }
+  #account h3 { margin:4px 0 2px; font-size:1.35rem; font-weight:700; letter-spacing:-.02em; }
+  #account .sub { color:var(--muted); font-size:.85rem; }
+  #account .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:16px 0; }
+  #account .stats div { background:rgba(120,120,128,.1); border-radius:14px; padding:10px 4px; }
+  #account .stats b { display:block; font-size:1.15rem; }
+  #account .stats span { font-size:.7rem; color:var(--muted); }
+  .avpick { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:12px 0; }
+  .avpick button { width:44px; height:44px; border-radius:50%; border:0; font-size:1.4rem; cursor:pointer; background:var(--avbg); }
+  .avpick button.on { box-shadow:0 0 0 3px #fff, 0 0 0 5px #007AFF; }
+  #account input { text-align:center; margin-top:6px; }
+  /* animated Apple-style avatar */
+  @property --ang { syntax:'<angle>'; inherits:false; initial-value:0deg; }
+  #avatarBtn { width:58px !important; height:58px !important; font-size:2rem !important; border:3px solid transparent !important;
+    background:var(--avbg, linear-gradient(135deg,#eee,#d8d8e0)) padding-box,
+      conic-gradient(from var(--ang), #ff2d87, #ff9f0a, #ffd60a, #00c977, #00b4ff, #7b5cff, #ff2d87) border-box !important;
+    animation:ringSpin 6s linear infinite, avFloat 4.5s ease-in-out infinite; }
+  @keyframes ringSpin { to { --ang:360deg; } }
+  @keyframes avFloat { 0%,100% { translate:0 0; rotate:0deg; } 50% { translate:0 -3px; rotate:-4deg; } }
+
+  /* animated pins: gentle float + colour pulse */
+  .pin { animation:drop .5s cubic-bezier(.2,1.4,.4,1) both, bob 3.2s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { translate:0 0; } 50% { translate:0 -5px; } }
+  .pin::after { content:""; position:absolute; inset:-3px; border-radius:50%; border:2px solid var(--c); animation:pinPulse 2.4s ease-out infinite; pointer-events:none; }
+  @keyframes pinPulse { from { transform:scale(1); opacity:.8; } to { transform:scale(1.9); opacity:0; } }
+  .pin.done::after { display:none; }
+  /* drop only when missions first land; pop when selected */
+  .pin { animation:bob 3.2s ease-in-out infinite; }
+  .pin.fresh { animation:drop .55s cubic-bezier(.2,1.4,.4,1) both, bob 3.2s ease-in-out infinite; }
+  .pin.sel { animation:pinPop .7s cubic-bezier(.3,1.9,.4,1) both, bob 3.2s ease-in-out infinite !important; }
+  @keyframes pinPop { 0% { transform:scale(.6) rotate(-20deg); } 55% { transform:scale(1.45) rotate(8deg); } 100% { transform:scale(1.22) rotate(0); } }
+
+  /* fx layer */
+  .fx { position:fixed; pointer-events:none; z-index:1250; border-radius:50%; }
+  .rip { position:absolute; border-radius:50%; pointer-events:none; background:rgba(255,255,255,.55); transform:scale(0); }
+  .btn, .tile, .chip { position:relative; overflow:hidden; }
+  .tile { overflow:visible; }
+
+  /* top info pill */
+  #info { position:fixed; z-index:1000; top:22px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:14px;
+    padding:9px 16px; border-radius:999px; font-size:.85rem; font-weight:600; white-space:nowrap; }
+  #info .sep { width:1px; height:14px; background:rgba(30,20,60,.15); }
+  #info .muted { color:var(--muted); font-weight:500; }
+  #info .prog { display:flex; align-items:center; gap:8px; }
+  #info .pbar { width:70px; height:6px; border-radius:9px; background:rgba(30,20,60,.1); overflow:hidden; }
+  #info .pbar i { display:block; height:100%; background:linear-gradient(90deg,#ff2d87,#7b5cff); border-radius:9px; transition:width .6s; }
+  @media (max-width:640px) { #info { top:86px; font-size:.78rem; } #info .hide-sm { display:none; } }
+
+  /* ---------- prologue ---------- */
+  #onboard { background:rgba(244,241,251,.55); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+  .ob { position:relative; min-height:420px; }
+  .step { display:none; }
+  .step.active { display:block; }
+  .dots { display:flex; gap:6px; justify-content:center; margin-bottom:18px; }
+  .dots i { width:7px; height:7px; border-radius:9px; background:rgba(120,120,128,.3); transition:all .35s cubic-bezier(.3,1.5,.5,1); }
+  .dots i.on { width:26px; background:linear-gradient(90deg,#ff2d87,#7b5cff); }
+  .back { position:absolute; top:22px; left:22px; font-size:.9rem; }
+  .logo3d { font-size:clamp(2.6rem,9vw,3.6rem); font-weight:900; letter-spacing:-.04em; margin:36px 0 10px; line-height:1;
+    background:linear-gradient(90deg,#ff2d87,#ff9f0a,#7b5cff,#00b4ff,#ff2d87); background-size:300% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
+    animation:shine 6s linear infinite, floatY 4s ease-in-out infinite; filter:drop-shadow(0 8px 18px rgba(123,92,255,.3)); }
+  .logo3d span { font-weight:300; }
+  @keyframes shine { to { background-position:300% 0; } }
+  @keyframes floatY { 0%,100% { translate:0 0; } 50% { translate:0 -6px; } }
+  .tagline { font-size:1.05rem !important; line-height:1.5; margin:0 0 34px !important; }
+  .pulse { animation:pulseBtn 2s ease-in-out infinite; }
+  @keyframes pulseBtn { 0%,100% { box-shadow:0 0 0 0 rgba(0,122,255,.45); } 50% { box-shadow:0 0 0 14px rgba(0,122,255,0); } }
+
+  .avstage { display:flex; align-items:center; justify-content:center; gap:18px; margin:18px 0 8px; }
+  .avbig { width:150px; height:150px; border-radius:50%; display:grid; place-items:center; font-size:5rem; border:5px solid transparent;
+    background:var(--avbg) padding-box, conic-gradient(from var(--ang), #ff2d87, #ff9f0a, #ffd60a, #00c977, #00b4ff, #7b5cff, #ff2d87) border-box;
+    animation:ringSpin 5s linear infinite, avFloat 4s ease-in-out infinite; box-shadow:0 18px 40px rgba(123,92,255,.3); }
+  .avnav { width:44px; height:44px; border-radius:50%; border:0; background:rgba(120,120,128,.14); color:#007AFF; font-size:1.6rem; cursor:pointer; }
+  .avdots { display:flex; gap:6px; justify-content:center; }
+  .avdots i { width:6px; height:6px; border-radius:50%; background:rgba(120,120,128,.3); transition:all .3s; }
+  .avdots i.on { background:#007AFF; transform:scale(1.4); }
+
+  .cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:16px 0 6px; }
+  .cards button { border:0; border-radius:20px; padding:16px 10px; background:rgba(120,120,128,.1); font:inherit; font-size:.95rem; font-weight:600; color:#1c1c1e; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; gap:6px; transition:all .25s cubic-bezier(.3,1.5,.5,1); }
+  .cards button span { font-size:2.2rem; transition:transform .3s cubic-bezier(.3,1.8,.5,1); }
+  .cards button.on { background:#fff; box-shadow:0 0 0 2.5px #007AFF, 0 10px 24px rgba(0,122,255,.25); transform:translateY(-2px); }
+  .cards button.on span { transform:scale(1.2) rotate(-6deg); }
+  .seglabel { text-align:left; font-size:.72rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:14px 4px 6px; }
+  .seg { display:flex; background:rgba(120,120,128,.12); border-radius:12px; padding:3px; gap:2px; }
+  .seg button { flex:1; border:0; background:transparent; border-radius:10px; padding:9px 4px; font:inherit; font-size:.88rem; font-weight:600; color:#1c1c1e; cursor:pointer; transition:all .25s; }
+  .seg button.on { background:#fff; box-shadow:0 3px 10px rgba(0,0,0,.12); }
+
+  .bubbles { gap:9px !important; margin:16px 0 12px; }
+  .bubbles .chip { padding:11px 16px; font-size:.95rem; animation:bubbleIn .5s cubic-bezier(.3,1.6,.5,1) both; }
+  .bubbles .chip:nth-child(2n) { animation-delay:.05s } .bubbles .chip:nth-child(3n) { animation-delay:.1s } .bubbles .chip:nth-child(4n) { animation-delay:.15s }
+  @keyframes bubbleIn { from { transform:scale(0) rotate(-12deg); opacity:0; } to { transform:none; opacity:1; } }
+
+  /* ---------- community (beta, simulated players) ---------- */
+  .betaline { margin-top:22px; font-size:.8rem; color:var(--muted); display:flex; gap:8px; align-items:center; justify-content:center; }
+  .beta { font-size:.62rem; font-weight:800; letter-spacing:.12em; color:#fff; padding:3px 7px; border-radius:6px; background:linear-gradient(90deg,#ff2d87,#7b5cff); }
+  .online { display:inline-flex; align-items:center; gap:6px; }
+  .online::before { content:""; width:7px; height:7px; border-radius:50%; background:#34c759; box-shadow:0 0 8px #34c759; animation:blink 1.6s infinite; }
+  .ply { position:relative; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:1rem; background:var(--avbg); border:2.5px solid #fff;
+    box-shadow:0 4px 12px rgba(60,40,120,.3); cursor:pointer; animation:bob 2.6s ease-in-out infinite; }
+  .ply small { position:absolute; top:31px; left:50%; transform:translateX(-50%); font-size:.62rem; font-weight:700; color:#1c1c1e; background:rgba(255,255,255,.85);
+    padding:1px 6px; border-radius:6px; white-space:nowrap; }
+  .ply .say { position:absolute; bottom:36px; left:50%; transform:translateX(-50%); background:#fff; color:#1c1c1e; font-size:.72rem; font-weight:600; padding:6px 10px;
+    border-radius:14px 14px 14px 4px; white-space:nowrap; box-shadow:0 6px 18px rgba(60,40,120,.25); animation:sayIn .4s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes sayIn { from { transform:translateX(-50%) scale(.3); opacity:0; } to { transform:translateX(-50%) scale(1); opacity:1; } }
+  .leaflet-marker-icon.plym { transition:transform 2s linear; }
+  .leaflet-zoom-anim .leaflet-marker-icon.plym { transition:none; }
+  .ply { animation:none !important; }
+  #feed { position:fixed; z-index:998; left:16px; top:96px; width:min(300px, calc(100vw - 32px)); display:flex; flex-direction:column; gap:8px; pointer-events:none; }
+  .toast { display:flex; gap:10px; align-items:center; padding:9px 12px; border-radius:16px; font-size:.8rem; line-height:1.3; pointer-events:auto;
+    background:rgba(255,255,255,.82); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); box-shadow:0 8px 24px rgba(60,40,120,.16); }
+  .toast .av { flex:0 0 auto; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:1rem; background:var(--avbg); }
+  .toast b { font-weight:700; }
+  .toast .t { color:var(--muted); font-size:.7rem; }
+  .social { margin-top:10px; font-size:.8rem; color:var(--muted); display:flex; align-items:center; gap:8px; }
+  .faces { display:flex; } .faces span { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-size:.75rem; background:var(--avbg); border:2px solid #fff; margin-left:-6px; }
+  .faces span:first-child { margin-left:0; }
+  .lb { text-align:left; margin-top:14px; }
+  .lb h4 { margin:0 0 6px; font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .lb div { display:flex; align-items:center; gap:8px; padding:6px 4px; font-size:.85rem; border-radius:10px; }
+  .lb div.me2 { background:rgba(0,122,255,.1); font-weight:700; }
+  .lb .rk { width:18px; color:var(--muted); font-weight:700; } .lb .xp2 { margin-left:auto; color:var(--violet); font-weight:700; font-size:.8rem; }
+  @media (max-width:640px) { #feed { display:none; } }
+
+  /* ---------- place icons ---------- */
+  .poi { width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-size:.85rem; background:#fff;
+    box-shadow:0 0 0 2px var(--c), 0 3px 10px rgba(30,20,60,.25); transition:transform .2s cubic-bezier(.3,1.6,.5,1); cursor:pointer;
+    animation:poiIn .45s cubic-bezier(.3,1.6,.5,1) both; }
+  .poi:hover { transform:scale(1.35); }
+  .poi.q { width:34px; height:34px; font-size:1.1rem; box-shadow:0 0 0 3px var(--c), 0 6px 16px color-mix(in srgb, var(--c) 50%, transparent); }
+  .poi.q.done { background:var(--c); filter:saturate(1.1); }
+  .poi.q.done::after { content:"✓"; position:absolute; right:-5px; top:-5px; width:16px; height:16px; border-radius:50%; background:#34c759; color:#fff; font-size:.6rem; font-weight:800; display:grid; place-items:center; }
+  @keyframes poiIn { from { transform:scale(0); opacity:0; } to { transform:none; opacity:1; } }
+
+  /* ---------- quest lines (Apple Fitness style) ---------- */
+  #questBtn { height:42px; padding:0 16px; border-radius:999px; border:0; cursor:pointer; font:inherit; font-weight:700; font-size:.88rem; color:#fff;
+    background:linear-gradient(90deg,#ff2d87,#7b5cff); box-shadow:0 8px 22px rgba(123,92,255,.35); display:flex; align-items:center; gap:6px; }
+  #quests { position:fixed; inset:0; z-index:1150; display:none; place-items:center; padding:16px; background:rgba(244,241,251,.45); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  #quests.open { display:grid; }
+  .qsheet { width:min(560px,100%); max-height:calc(100vh - 32px); overflow:auto; padding:24px; border-radius:30px; }
+  .qsheet h2 { margin:0; font-size:1.8rem; font-weight:800; letter-spacing:-.03em; }
+  .qsheet .sub { color:var(--muted); margin:4px 0 16px; }
+  .qhead { display:flex; justify-content:space-between; align-items:flex-start; }
+  .qclose { width:34px; height:34px; border-radius:50%; border:0; background:rgba(120,120,128,.14); color:#3a3a3c; font-size:1rem; cursor:pointer; }
+  .qcard { border-radius:22px; padding:16px; margin-bottom:12px; background:#fff; box-shadow:0 6px 22px rgba(60,40,120,.1); cursor:pointer;
+    animation:qIn .5s cubic-bezier(.3,1.4,.5,1) both; transition:transform .2s; position:relative; overflow:hidden; }
+  .qcard:hover { transform:translateY(-2px) scale(1.01); }
+  .qcard.active { box-shadow:0 0 0 3px var(--c), 0 10px 30px color-mix(in srgb, var(--c) 35%, transparent); }
+  .qcard::before { content:""; position:absolute; inset:0; background:linear-gradient(135deg, color-mix(in srgb, var(--c) 14%, transparent), transparent 60%); pointer-events:none; }
+  @keyframes qIn { from { transform:translateY(24px) scale(.96); opacity:0; } to { transform:none; opacity:1; } }
+  .qtop { display:flex; gap:12px; align-items:center; position:relative; }
+  .qicon { width:52px; height:52px; border-radius:16px; display:grid; place-items:center; font-size:1.7rem; background:var(--c); box-shadow:0 6px 16px color-mix(in srgb, var(--c) 45%, transparent); }
+  .qtitle { font-weight:800; font-size:1.05rem; letter-spacing:-.02em; }
+  .qdesc { color:var(--muted); font-size:.82rem; }
+  .qxp { margin-left:auto; font-weight:800; color:var(--violet); font-size:.85rem; white-space:nowrap; }
+  .race { position:relative; margin:18px 4px 6px; height:10px; border-radius:9px; background:rgba(120,120,128,.14); }
+  .race > i { position:absolute; left:0; top:0; bottom:0; border-radius:9px; background:linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 60%, #fff)); transition:width 1s cubic-bezier(.2,.9,.3,1); }
+  .racer { position:absolute; top:50%; width:24px; height:24px; margin:-12px 0 0 -12px; border-radius:50%; display:grid; place-items:center; font-size:.75rem;
+    background:var(--avbg); border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,.2); transition:left 1s cubic-bezier(.2,.9,.3,1); }
+  .racer.you { width:30px; height:30px; margin:-15px 0 0 -15px; font-size:1rem; z-index:2; box-shadow:0 0 0 2px var(--c), 0 4px 12px rgba(0,0,0,.25); }
+  .qfoot { display:flex; justify-content:space-between; font-size:.78rem; color:var(--muted); margin-top:10px; position:relative; }
+  .qfoot b { color:#1c1c1e; }
+  .qgo { margin-top:12px; width:100%; }
+  #qbar { display:none; }
+  #qbar.show { display:flex; }
+
+  /* ---------- performance: no per-tile filters, fewer infinite animations ---------- */
+  .sat, .streets { filter:none !important; }
+  .pin::after { display:none; }
+  .pin.sel::after { display:block; }
+  .fchip { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; background:rgba(255,255,255,.92); }
+  .toast { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; background:rgba(255,255,255,.94); }
+  .leaflet-marker-icon { will-change:transform; }
+
+  /* locate-me button */
+  #locate { position:fixed; z-index:1000; right:16px; bottom:112px; width:48px; height:48px; border-radius:50%; border:0; cursor:pointer; font-size:1.2rem; color:#007AFF;
+    background:rgba(255,255,255,.92); box-shadow:0 8px 24px rgba(60,40,120,.22); display:grid; place-items:center; transition:transform .2s; }
+  #locate:active { transform:scale(.9); }
+
+  /* ---------- Gemini branding ---------- */
+  .gem { background:linear-gradient(90deg,#4285f4,#9b72cb,#d96570); -webkit-background-clip:text; background-clip:text; color:transparent; font-weight:800; }
+  .gembadge { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; font-size:.78rem; font-weight:700; background:#fff;
+    box-shadow:0 0 0 1.5px rgba(155,114,203,.35), 0 6px 18px rgba(66,133,244,.2); }
+  .gembadge .spark { font-size:1rem; background:linear-gradient(135deg,#4285f4,#9b72cb,#d96570); -webkit-background-clip:text; background-clip:text; color:transparent; animation:spark 3s ease-in-out infinite; display:inline-block; }
+  @keyframes spark { 0%,100% { transform:rotate(0) scale(1); } 50% { transform:rotate(180deg) scale(1.25); } }
+  #gemini { position:fixed; z-index:1000; left:16px; bottom:22px; cursor:pointer; }
+  #gemPop { position:fixed; z-index:1001; left:16px; bottom:70px; width:min(330px, calc(100vw - 32px)); padding:18px; border-radius:22px; display:none; font-size:.85rem; line-height:1.45; }
+  #gemPop.open { display:block; animation:qIn .4s cubic-bezier(.3,1.4,.5,1) both; }
+  #gemPop h4 { margin:0 0 8px; font-size:1.05rem; }
+  #gemPop li { margin:6px 0; }
+  #gemPop ul { padding-left:18px; margin:0; }
+  .aichip { display:inline-flex; align-items:center; gap:4px; font-size:.72rem; font-weight:700; padding:4px 9px; border-radius:999px; background:linear-gradient(90deg,rgba(66,133,244,.12),rgba(217,101,112,.12)); }
+  .ob .gembadge { margin:-4px 0 22px; }
+  @media (max-width:640px) { #gemini .lbl { display:none; } }
+
+  /* ---------- globe ---------- */
+  #globe { width:260px; height:260px; margin:6px auto 4px; display:block; cursor:grab; filter:drop-shadow(0 18px 30px rgba(66,133,244,.25)); }
+  .cities { display:flex; flex-wrap:wrap; gap:7px; justify-content:center; margin:8px 0 4px; }
+
+  /* category filter bar */
+  #filters { position:fixed; z-index:999; top:70px; left:50%; transform:translateX(-50%); display:none; gap:8px; padding:4px; max-width:calc(100vw - 24px); overflow-x:auto; scrollbar-width:none; }
+  #filters.show { display:flex; }
+  #filters::-webkit-scrollbar { display:none; }
+  .fchip { flex:0 0 auto; border:0; border-radius:999px; padding:8px 13px; font:inherit; font-size:.82rem; font-weight:600; cursor:pointer; color:#1c1c1e;
+    background:rgba(255,255,255,.78); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:0 4px 14px rgba(60,40,120,.14); transition:all .2s; }
+  .fchip b { font-weight:700; opacity:.55; margin-left:2px; }
+  .fchip.on { background:var(--c, #007AFF); color:#fff; box-shadow:0 6px 18px color-mix(in srgb, var(--c, #007AFF) 45%, transparent); }
+  .fchip.on b { opacity:.85; }
+  @media (max-width:640px) { #filters { top:132px; } }
+
+  /* richer card */
+  .meta2 { display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; }
+  .meta2 span { font-size:.75rem; font-weight:600; padding:5px 10px; border-radius:999px; background:rgba(120,120,128,.12); color:#3a3a3c; }
+  .meta2 .xp { background:rgba(123,92,255,.14); color:var(--violet); }
+  .me.av { width:22px; height:22px; }
+  .me.av b { inset:-9px; display:grid; place-items:center; font-size:1.25rem; background:var(--avbg) !important; border:3px solid #fff; }
+  #account .btn { width:100%; margin-top:10px; }
+
+  /* iOS-style controls */
+  html, body { font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif; }
+  .btn { border:0 !important; border-radius:14px; background:rgba(120,120,128,.14); color:#007AFF; font-weight:600; font-size:.95rem;
+    padding:12px 18px; box-shadow:none !important; transition:opacity .15s, transform .15s; }
+  .btn:hover { background:rgba(120,120,128,.2); }
+  .btn:active { opacity:.6; transform:scale(.98); }
+  .btn.primary { background:#007AFF !important; color:#fff; }
+  .btn.primary:hover { background:#0a84ff !important; }
+  .acts .btn { border-radius:14px; }
+  .ob .go { border-radius:14px; }
+  .chip { border:0 !important; background:rgba(120,120,128,.12); color:#1c1c1e; font-weight:500; box-shadow:none !important; }
+  .chip.on { background:#007AFF !important; color:#fff; }
+  .iconbtn { color:#007AFF; font-size:1rem; }
+  .link { color:#007AFF; text-decoration:none; font-weight:500; }
+  input[type=text], input[type=password], textarea, select { border:0 !important; border-radius:12px; background:rgba(120,120,128,.12); }
+  input:focus, textarea:focus, select:focus { box-shadow:0 0 0 3px rgba(0,122,255,.35); }
+  details.more summary { color:#007AFF; }
+  .tile.add { color:#007AFF; background:rgba(120,120,128,.14); }
+  .streets { filter:brightness(1.6) saturate(.4) drop-shadow(0 0 1px rgba(255,255,255,.9)); }
+  #map::after { background:
+    linear-gradient(rgba(255,255,255,.22), rgba(255,255,255,.22)),
+    radial-gradient(45% 55% at 8% 8%, rgba(255,120,190,.38), transparent 70%),
+    radial-gradient(45% 55% at 96% 12%, rgba(110,190,255,.40), transparent 70%),
+    radial-gradient(50% 60% at 88% 96%, rgba(120,255,200,.34), transparent 70%),
+    radial-gradient(45% 55% at 4% 96%, rgba(255,200,110,.38), transparent 70%),
+    radial-gradient(30% 35% at 50% 40%, rgba(190,150,255,.14), transparent 70%) !important; }
+  #onboard:not(.hide) ~ #tiles, #onboard:not(.hide) ~ #card { opacity:0 !important; pointer-events:none !important; }
+  @media (max-width:640px) {
+    #card { bottom:104px; padding:16px; }
+    .tile { width:50px; height:50px; font-size:1.35rem; } .tile.sel { width:62px; height:62px; }
+    .hud .xp { display:none; }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="top">
+  <button id="avatarBtn" title="Account">🙂</button>
+  <div class="brand glass"><b>SPAWNPOINT</b><span id="cityName">Linz</span></div>
+  <div class="right">
+    <div class="hud glass" title="Your progress">
+      <div class="ring" id="ring"><span id="ringNum">1</span></div>
+      <div class="lvl" id="lvl">LVL 1 · Fresh Spawn</div>
+      <div class="bar"><i id="xpfill"></i></div>
+      <div class="xp" id="xptext">0 XP</div>
+    </div>
+    <button id="questBtn" title="Quest lines">🏆 Quests</button>
+    <button class="iconbtn glass" id="editBtn" title="Change my wishes">✎</button>
+    <button class="iconbtn glass" id="gear" title="Settings">⚙</button>
+  </div>
+</div>
+
+<div id="settings" class="glass">
+  <label for="key">Gemini API key</label>
+  <input id="key" type="password" placeholder="AIza..." autocomplete="off">
+  <label for="model">Model</label>
+  <input id="model" type="text" value="gemini-3-flash-preview">
+  <label class="check"><input type="checkbox" id="search"> Google Search grounding (slower)</label>
+  <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+    <button class="btn sm" id="wishBtn">✎ New missions</button>
+    <button class="btn sm" id="demoBtn">🎬 Demo missions</button>
+    <button class="btn sm" id="resetBtn">🗑 Reset</button>
+  </div>
+</div>
+
+<div id="account" class="glass"></div>
+<div id="filters"></div>
+<div id="quests"><div class="qsheet glass" id="qsheet"></div></div>
+<div id="feed"></div>
+<div id="info" class="glass">
+  <span id="infoCity">Linz</span>
+  <span class="sep hide-sm"></span><span class="hide-sm" id="infoWeather">…</span>
+  <span class="sep hide-sm"></span><span class="muted hide-sm" id="infoTime"></span>
+  <span class="sep hide-sm"></span><span class="online hide-sm" id="infoOnline">37 online</span>
+  <span class="sep"></span>
+  <span class="prog"><span id="infoProg">0 / 0</span><span class="pbar"><i id="infoBar" style="width:0"></i></span></span>
+</div>
+<div id="radio" class="glass"></div>
+<div id="status" class="glass"><span class="dot"></span><span id="statusText">Scanning the city…</span></div>
+
+<!-- onboarding -->
+<div id="onboard">
+  <div class="ob glass" id="ob">
+    <div class="dots" id="obDots"><i></i><i></i><i></i><i></i><i></i></div>
+
+    <!-- 0 · splash -->
+    <section class="step" data-step="0">
+      <div class="logo3d">SPAWN<span>POINT</span></div>
+      <div class="gembadge"><span class="spark">✦</span>Built with <span class="gem">Gemini 3</span></div>
+      <p class="tagline">Your new city is an open world.<br>Let's create your player.</p>
+      <button class="btn primary go pulse" data-next>Press to start</button>
+      <button class="link" id="obContinue" style="margin-top:14px;display:none">Continue my map →</button><br>
+      <button class="link" id="obDemo" style="margin-top:10px">Demo without internet</button>
+      <div class="betaline"><span class="beta">BETA</span> <span id="obOnline">1 248 players in Linz</span></div>
+    </section>
+
+    <!-- 1 · globe: pick your city -->
+    <section class="step" data-step="1">
+      <h1>Where did you spawn?</h1>
+      <p>Spin the globe and pick your new city.</p>
+      <canvas id="globe" width="520" height="520"></canvas>
+      <div class="chips cities" id="cityChips"></div>
+      <button class="btn primary go" data-next>Spawn in <span id="cityPick">Linz</span></button>
+    </section>
+
+    <!-- 2 · avatar -->
+    <section class="step" data-step="2">
+      <h1>Create your player</h1>
+      <p>Swipe through and pick your look.</p>
+      <div class="avstage">
+        <button class="avnav" data-avs="-1">‹</button>
+        <div class="avbig" id="obAv">🧑‍💻</div>
+        <button class="avnav" data-avs="1">›</button>
+      </div>
+      <div class="avdots" id="obAvDots"></div>
+      <input id="obName" type="text" maxlength="20" placeholder="Your name" style="text-align:center;margin-top:14px">
+      <button class="btn primary go" data-next>Next</button>
+    </section>
+
+    <!-- 3 · profile -->
+    <section class="step" data-step="3">
+      <h1>Who are you?</h1>
+      <div class="cards" data-set="role">
+        <button data-val="Student"><span>🎓</span>Student</button>
+        <button data-val="Started a new job"><span>💼</span>New job</button>
+        <button data-val="Tourist"><span>🧳</span>Tourist</button>
+        <button data-val="Moved with family"><span>👨‍👩‍👧</span>Family</button>
+      </div>
+      <div class="seglabel">I move by</div>
+      <div class="seg" data-set="transport"><button data-val="walking">🚶 Walk</button><button data-val="bicycling">🚲 Bike</button><button data-val="transit">🚋 Öffis</button></div>
+      <div class="seglabel">Budget</div>
+      <div class="seg" data-set="budget"><button data-val="Free only">Free</button><button data-val="Low">€</button><button data-val="Medium">€€</button><button data-val="Treat myself">€€€</button></div>
+      <div class="seglabel">Time today</div>
+      <div class="seg" data-set="time"><button data-val="1 hour">1 h</button><button data-val="3 hours">3 h</button><button data-val="Full day">All day</button></div>
+      <button class="btn primary go" data-next>Next</button>
+    </section>
+
+    <!-- 4 · interests -->
+    <section class="step" data-step="4">
+    <h1>You just spawned in <span id="obCity">Linz</span>.</h1>
+    <p>Tap everything you want to unlock.</p>
+    <div class="chips bubbles" data-group="interests">
+      <button class="chip on" data-v="Essentials (paperwork, SIM card, bank, transport ticket)">🗂 Essentials</button>
+      <button class="chip on" data-v="Local food">🍜 Food</button>
+      <button class="chip" data-v="Coffee">☕ Coffee</button>
+      <button class="chip on" data-v="Sport">🏃 Sport</button>
+      <button class="chip" data-v="Fun & entertainment">🎢 Fun</button>
+      <button class="chip" data-v="Music & concerts">🎵 Music</button>
+      <button class="chip" data-v="Shopping (supermarkets, markets)">🛒 Shopping</button>
+      <button class="chip" data-v="Culture">🎨 Culture</button>
+      <button class="chip" data-v="Nature & views">🌳 Nature</button>
+      <button class="chip" data-v="Nightlife">🌙 Nightlife</button>
+      <button class="chip" data-v="Meeting people">🤝 People</button>
+    </div>
+    <textarea id="wishes" class="wish" placeholder="Anything else? e.g. cheap gym, Asian food, football"></textarea>
+    <div hidden>
+    <div class="row3" style="margin-top:10px">
+      <select id="role"><option value="Student">🎓 Student</option><option value="Started a new job">💼 New job</option><option value="Tourist">🧳 Tourist</option><option value="Moved with family">👨‍👩‍👧 Family</option></select>
+      <select id="budget"><option value="Free only">Free</option><option value="Low" selected>€ Low</option><option value="Medium">€€ Mid</option><option value="Treat myself">€€€</option></select>
+      <select id="time"><option value="1 hour">1 hour</option><option value="3 hours" selected>3 hours</option><option value="Full day">Full day</option></select>
+    </div>
+    <div class="row3" style="margin-top:8px">
+      <select id="transport"><option value="walking">🚶 Walk</option><option value="bicycling">🚲 Bike</option><option value="transit">🚋 Öffis</option></select>
+      <select id="lang"><option>English</option><option>Deutsch</option><option>Українська</option></select>
+      <input id="city" type="text" value="Linz, Austria" title="City">
+    </div>
+    </div>
+
+    <button class="btn primary go" id="spawnBtn">✦ Generate my missions with Gemini</button>
+    <button class="link" id="gps" style="margin-top:12px">📍 Use my real location</button>
+    <div class="err" id="genError" hidden></div>
+    </section>
+
+    <button class="link back" id="obBack">‹ Back</button>
+  </div>
+</div>
+
+<!-- mission card -->
+<div id="card" class="glass"></div>
+<input type="file" id="proofInput" accept="image/*" hidden>
+
+<div id="tiles" class="glass"></div>
+<button id="locate" title="Camera on me">◎</button>
+<div id="gemini" class="gembadge" title="What does Gemini do here?"><span class="spark">✦</span><span class="lbl">Powered by <span class="gem">Gemini</span> · <span id="gemModel">3 Flash</span></span></div>
+<div id="gemPop" class="glass">
+  <h4><span class="gem">✦ Gemini</span> runs this app</h4>
+  <ul>
+    <li><b>Mission designer:</b> Gemini 3 Flash picks missions from <b>974 real places</b> (OpenStreetMap) that match your profile.</li>
+    <li><b>Mission texts:</b> titles, objectives, local tips and German phrases are written by Gemini.</li>
+    <li><b>Check-in:</b> <b>Gemini Vision</b> looks at your photo and verifies the mission.</li>
+    <li><b>Quests &amp; filters:</b> ask for a category and Gemini generates new missions of that kind.</li>
+  </ul>
+  <div style="margin-top:10px;color:var(--muted)">Last answer: <b id="gemLast">—</b></div>
+</div>
+
+<div id="banner"></div>
+
+<script>
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const enc = encodeURIComponent;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rawGet = (k, d = '') => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } };
+const rawSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const jsonGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const jsonSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+/* ---------- fx: particles, ripples, springs ---------- */
+const FX_COLORS = ['#ff2d87', '#7b5cff', '#00b4ff', '#00c977', '#ffb800', '#ff7a1a'];
+function burst(x, y, color, n = 14, spread = 70) {
+  for (let k = 0; k < n; k++) {
+    const d = document.createElement('div');
+    const s = 5 + Math.random() * 7;
+    const c = color || FX_COLORS[k % FX_COLORS.length];
+    d.className = 'fx';
+    d.style.cssText = `left:${x - s / 2}px;top:${y - s / 2}px;width:${s}px;height:${s}px;background:${c};box-shadow:0 0 10px ${c};${Math.random() < .35 ? 'border-radius:3px;' : ''}`;
+    document.body.appendChild(d);
+    const a = Math.random() * Math.PI * 2, r = spread * (.5 + Math.random());
+    d.animate([
+      { transform: 'translate(0,0) scale(1) rotate(0)', opacity: 1 },
+      { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r + 20}px) scale(.2) rotate(${Math.random() * 360}deg)`, opacity: 0 }
+    ], { duration: 650 + Math.random() * 450, easing: 'cubic-bezier(.15,.8,.3,1)' }).onfinish = () => d.remove();
+  }
+  const ring = document.createElement('div');
+  ring.className = 'fx';
+  ring.style.cssText = `left:${x - 20}px;top:${y - 20}px;width:40px;height:40px;border:3px solid ${color || '#7b5cff'};`;
+  document.body.appendChild(ring);
+  ring.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 600, easing: 'ease-out' }).onfinish = () => ring.remove();
+}
+function confetti() {
+  for (let k = 0; k < 5; k++) setTimeout(() => burst(innerWidth * (.2 + Math.random() * .6), innerHeight * (.25 + Math.random() * .3), null, 22, 160), k * 120);
+}
+function spring(el, from = .85) {
+  el?.animate([{ transform: `scale(${from})` }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 450, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+}
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.btn, .chip, .tile, .iconbtn');
+  if (!el) return;
+  const r = el.getBoundingClientRect(), s = Math.max(r.width, r.height) * 2.2;
+  const rip = document.createElement('span');
+  rip.className = 'rip';
+  rip.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px;`;
+  if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+  el.appendChild(rip);
+  rip.animate([{ transform: 'scale(0)', opacity: .7 }, { transform: 'scale(1)', opacity: 0 }], { duration: 550, easing: 'ease-out' }).onfinish = () => rip.remove();
+  el.animate([{ transform: 'scale(1)' }, { transform: 'scale(.93)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+});
+
+/* ---------- state ---------- */
+// Real coordinates of Dynatrace HQ (OpenStreetMap / Nominatim)
+const DEFAULT_SPAWN = { lat: 48.31499, lng: 14.30560, label: 'Dynatrace Engineering HQ, Am Fünfundzwanziger Turm 20, 4020 Linz' };
+let state = jsonGet('sp_state2', null) || { profile: null, spawn: DEFAULT_SPAWN, missions: [], done: {}, verdicts: {}, xp: 0, intro: '', model: '' };
+if (!state.spawn || /^Dynatrace/.test(state.spawn.label || '')) state.spawn = DEFAULT_SPAWN;
+let sel = 0;
+const save = () => jsonSet('sp_state2', state);
+
+const LEVELS = [
+  { xp: 0, name: 'Fresh Spawn' }, { xp: 200, name: 'Lost Tourist' }, { xp: 450, name: 'Street Rookie' },
+  { xp: 800, name: 'Local-ish' }, { xp: 1250, name: 'City Insider' }, { xp: 1800, name: 'City Legend' }
+];
+function levelOf(xp) {
+  let idx = 0; LEVELS.forEach((l, i) => { if (xp >= l.xp) idx = i; });
+  const cur = LEVELS[idx], next = LEVELS[idx + 1];
+  return { idx, name: cur.name, next: next ? next.xp : null, pct: next ? (xp - cur.xp) / (next.xp - cur.xp) * 100 : 100 };
+}
+const COLORS = { Essentials:'#00b4ff', Food:'#ff7a1a', Coffee:'#c9832b', Sport:'#00c977', Fun:'#ff5e3a', Music:'#d63cff', Shopping:'#ffb800', Culture:'#7b5cff', Nature:'#2ecc40', Nightlife:'#ff2d87', Social:'#ff4fd8', Tech:'#3d7bff' };
+const FILTERS = [['Sport','🏃'],['Fun','🎢'],['Music','🎵'],['Food','🍜'],['Coffee','☕'],['Culture','🎨'],['Nature','🌳'],['Nightlife','🌙'],['Shopping','🛒'],['Essentials','🗂']];
+let filter = new Set();
+const visible = m => state.activeQuest ? m.quest === state.activeQuest : (!filter.size || filter.has(m.category));
+const colorOf = c => COLORS[c] || '#00b4ff';
+
+/* ---------- settings ---------- */
+const DEFAULT_MODEL = 'gemini-3-flash-preview';
+const MODEL_CHAIN = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.8-flash'];
+$('#key').value = rawGet('vl_key');
+const savedModel = rawGet('vl_model', '');
+$('#model').value = savedModel && !/^gemini-2\.5-flash$/.test(savedModel) ? savedModel : DEFAULT_MODEL;
+$('#search').checked = rawGet('sp_search') === '1';
+$('#key').addEventListener('input', () => rawSet('vl_key', $('#key').value.trim()));
+$('#model').addEventListener('input', () => rawSet('vl_model', $('#model').value.trim()));
+$('#search').addEventListener('change', () => rawSet('sp_search', $('#search').checked ? '1' : '0'));
+$('#gear').addEventListener('click', () => $('#settings').classList.toggle('open'));
+if (!$('#key').value) $('#settings').classList.add('open');
+
+/* ---------- map ---------- */
+const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([state.spawn.lat, state.spawn.lng], 14);
+// Stadia dark tiles work without a key on localhost; Esri dark gray is the backup.
+// Real satellite imagery (Esri World Imagery), softened with a light veil; Stadia light is the backup.
+const tiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19, maxNativeZoom: 18, className: 'sat', attribution: 'Imagery © Esri, Maxar, Earthstar Geographics'
+}).addTo(map);
+// Street network on top of the satellite photo, readable at every zoom.
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19, maxNativeZoom: 18, opacity: .95, className: 'streets', attribution: 'Roads © Esri'
+}).addTo(map);
+let tileErrors = 0, tileLoads = 0;
+tiles.on('tileload', () => tileLoads++);
+tiles.on('tileerror', () => {
+  // Switch only if Stadia never delivered a tile (cancelled tiles during fly animations also fire errors).
+  if (++tileErrors >= 6 && tileLoads === 0 && map.hasLayer(tiles)) {
+    map.removeLayer(tiles);
+    L.tileLayer('https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png', {
+      maxZoom: 20, attribution: '© Stadia Maps · © OpenMapTiles · © OpenStreetMap'
+    }).addTo(map);
+  }
+});
+const meIcon = L.divIcon({ className: '', html: '<div class="me"><b></b><span class="radar"></span></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
+const me = L.marker([state.spawn.lat, state.spawn.lng], { icon: meIcon, zIndexOffset: 1000, interactive: false }).addTo(map);
+const layer = L.layerGroup().addTo(map);
+
+/* ---------- chips + profile ---------- */
+document.addEventListener('click', e => {
+  const chip = e.target.closest('.chip'); if (chip) chip.classList.toggle('on');
+});
+function readProfile() {
+  return {
+    city: $('#city').value.trim() || 'Linz, Austria',
+    start: state.spawn?.label || DEFAULT_SPAWN.label,
+    role: $('#role').value, budget: $('#budget').value, time: $('#time').value,
+    transport: $('#transport').value, lang: $('#lang').value,
+    interests: $$('[data-group="interests"] .chip.on').map(c => c.dataset.v),
+    wishes: $('#wishes').value.trim()
+  };
+}
+function fillProfile(p) {
+  if (!p) return;
+  ['city', 'role', 'budget', 'time', 'transport', 'lang', 'wishes'].forEach(k => { if (p[k] != null) $('#' + k).value = p[k]; });
+  $$('[data-group="interests"] .chip').forEach(c => c.classList.toggle('on', (p.interests || []).includes(c.dataset.v)));
+}
+
+$('#gps').addEventListener('click', () => {
+  const b = $('#gps');
+  if (!navigator.geolocation) { b.textContent = 'No GPS here'; return; }
+  b.textContent = 'Locating…';
+  navigator.geolocation.getCurrentPosition(pos => {
+    const { latitude: lat, longitude: lng } = pos.coords;
+    state.spawn = { lat, lng, label: `${lat.toFixed(5)},${lng.toFixed(5)}` }; save();
+    me.setLatLng([lat, lng]); map.flyTo([lat, lng], 15, { duration: 1.2 });
+    b.textContent = '📍 Using your location';
+  }, () => { b.textContent = 'Location blocked'; }, { enableHighAccuracy: true, timeout: 10000 });
+});
+
+/* ---------- Gemini ---------- */
+async function gemini({ system, parts, json = true, search = false }) {
+  const key = $('#key').value.trim();
+  if (!key) { $('#settings').classList.add('open'); throw new Error('Paste your Gemini API key in ⚙ first (or try the demo).'); }
+  const model = ($('#model').value.trim() || DEFAULT_MODEL).replace(/^models\//, '');
+  const body = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts }], generationConfig: {} };
+  if (search) body.tools = [{ google_search: {} }];
+  else if (json) body.generationConfig.responseMimeType = 'application/json';
+  const call = async (m, ms) => {
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), ms);
+    const payload = m === 'gemini-3-flash-preview'
+      ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: 'minimal' } } } : body;
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${enc(m)}:generateContent`, {
+        method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(payload) });
+      return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+    } finally { clearTimeout(timer); }
+  };
+  const RETRYABLE = /no longer available|not found|not supported|high demand|overloaded|unavailable|try again|exhausted|rate limit|deadline/i;
+  const chain = [model, ...MODEL_CHAIN.filter(m => m !== model)];
+  let data = null, used = null, last = '';
+  for (let i = 0; i < chain.length; i++) {
+    const m = chain[i];
+    if (i > 0) setStatus(`Busy servers — switching to ${m}…`);
+    try {
+      const r = await call(m, i === 0 ? 45000 : 30000);
+      if (r.ok && !r.data.error) { data = r.data; used = m; break; }
+      last = r.data.error?.message || `HTTP ${r.status}`;
+      if (!RETRYABLE.test(last) && ![404, 429, 500, 503, 504].includes(r.status)) throw new Error(last);
+    } catch (e) { if (e.name !== 'AbortError') throw e; last = `${m} did not answer in time`; }
+  }
+  if (!data) throw new Error(`All Gemini models are busy (${last}). Try again or use the demo.`);
+  const cand = data.candidates?.[0];
+  const text = (cand?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
+  if (!text) throw new Error('Gemini returned an empty answer' + (cand?.finishReason ? ` (${cand.finishReason})` : ''));
+  return { text, model: used };
+}
+function parseJSON(text) {
+  const t = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+  try { return JSON.parse(t); } catch {}
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1));
+  throw new Error('Could not read Gemini answer as JSON');
+}
+
+/* ---------- real places (OpenStreetMap snapshot of Linz, linz_pois.json) ---------- */
+let POIS = [];
+fetch('linz_pois.json').then(r => r.json()).then(d => { POIS = d; renderAmbient(); }).catch(() => {});
+const INTEREST_CAT = { 'Essentials': 'Essentials', 'Local food': 'Food', 'Coffee': 'Coffee', 'Sport': 'Sport', 'Fun': 'Fun', 'Music': 'Music',
+  'Shopping': 'Shopping', 'Culture': 'Culture', 'Nature': 'Nature', 'Nightlife': 'Nightlife', 'Meeting people': 'Social' };
+const CAT_EMOJI = { Essentials: '🗂', Food: '🍜', Coffee: '☕', Sport: '🏃', Fun: '🎢', Music: '🎵', Shopping: '🛒', Culture: '🎨', Nature: '🌳', Nightlife: '🌙', Social: '🤝', Tech: '🕹' };
+const distKm = (a, b) => Math.hypot((a.lat - b.lat) * 111, (a.lng - b.lng) * 74);
+function candidatesFor(p, avoid) {
+  if (!POIS.length || !/linz/i.test(p.city)) return [];
+  const want = new Set(p.interests.map(i => Object.entries(INTEREST_CAT).find(([k]) => i.startsWith(k))?.[1]).filter(Boolean));
+  if (want.has('Music')) want.add('Culture');
+  const near = POIS.filter(x => distKm(x, state.spawn) < 3 && !avoid.includes(x.n) && !/ehem|ehemalig|geschlossen|closed|kinder|privat/i.test(x.n));
+  const byCat = {};
+  near.forEach(x => (byCat[x.c] ||= []).push(x));
+  const out = [];
+  Object.entries(byCat).forEach(([c, list]) => {
+    list.sort(() => Math.random() - .5);
+    out.push(...list.slice(0, want.size && !want.has(c) ? 3 : 16));
+  });
+  return out;
+}
+
+const TRANSPORT_LABEL = { walking: 'walking', bicycling: 'bike', transit: 'public transport + walking' };
+const COUNT = { '1 hour': 10, '3 hours': 14, 'Full day': 18 };
+function missionSystem(p, n, avoid) {
+  return `You are "Mira", the mission giver in SPAWNPOINT, an open-world-game-style app that helps newcomers settle into a REAL city.
+The player just spawned in ${p.city} at "${p.start}" (lat ${state.spawn.lat.toFixed(4)}, lng ${state.spawn.lng.toFixed(4)}). Design exactly ${n} side missions.
+Rules:
+- ONLY real, currently existing, well-known places in ${p.city}. Never invent names.
+- Help the player feel at home: follow their interests and wishes closely.
+- Order missions as a sensible route from the spawn point; distances reasonable for ${TRANSPORT_LABEL[p.transport] || p.transport}; budget "${p.budget}"; total time "${p.time}".
+- Video-game tone, but legal, safe and polite.
+- Each mission has a concrete objective the player could prove with a photo, plus one local tip and (if useful) a local-language phrase with translation.
+- Give accurate WGS84 coordinates (lat, lng) for every place.
+${avoid.length ? `- Do NOT reuse: ${avoid.join('; ')}.` : ''}
+- Write all text in ${p.lang}. Keep "title" to max 3 words and "objective" to one short sentence.
+Respond ONLY with JSON:
+{"intro":"1-2 sentence radio briefing from Mira","missions":[{"poi":"candidate id if a list is given","title":"","category":"Essentials|Food|Coffee|Sport|Fun|Music|Shopping|Culture|Nature|Nightlife|Social|Tech","emoji":"","place":"","mapsQuery":"Google Maps search string incl. city","lat":48.3,"lng":14.28,"objective":"","tip":"","phrase":"","minutes":30,"cost":"","xp":100}]}
+XP 50-300 by effort.`;
+}
+const profileText = p => `Player: ${p.role}. Wants: ${p.interests.join(', ') || 'surprise me'}. Budget: ${p.budget}. Moves by: ${TRANSPORT_LABEL[p.transport]}. Time: ${p.time}. Wishes: ${p.wishes || 'surprise me'}.`;
+
+function normalize(m, i, city, total) {
+  let lat = Number(m.lat), lng = Number(m.lng);
+  const far = !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat - state.spawn.lat) > 0.25 || Math.abs(lng - state.spawn.lng) > 0.35;
+  if (far) { const a = (i / Math.max(total, 1)) * Math.PI * 2; lat = state.spawn.lat + Math.sin(a) * 0.008; lng = state.spawn.lng + Math.cos(a) * 0.012; }
+  const x = Number(m.xp);
+  return {
+    id: 'm' + Date.now().toString(36) + '_' + i,
+    title: String(m.title || 'Side mission'), category: String(m.category || 'Essentials'), emoji: String(m.emoji || '📍').slice(0, 4),
+    place: String(m.place || ''), mapsQuery: String(m.mapsQuery || `${m.place || ''}, ${city}`), lat, lng,
+    objective: String(m.objective || ''), tip: String(m.tip || ''), phrase: String(m.phrase || ''),
+    minutes: Number(m.minutes) || 30, cost: String(m.cost || ''), xp: Math.min(300, Math.max(50, Math.round(Number.isFinite(x) ? x : 100)))
+  };
+}
+
+/* ---------- status / scanning ---------- */
+const SCAN = ['Scanning the city…', 'Asking locals where they actually go…', 'Hiding the tourist traps…', 'Dropping missions on the map…'];
+let scanTimer = null;
+function setStatus(t) { $('#statusText').textContent = t; }
+function scanning(on) {
+  document.body.classList.toggle('scanning', on);
+  $('#status').classList.toggle('show', on);
+  $('#spawnBtn').disabled = on;
+  clearInterval(scanTimer);
+  if (on) { let i = 0; setStatus(SCAN[0]); scanTimer = setInterval(() => setStatus(SCAN[++i % SCAN.length]), 1700); }
+}
+
+/* ---------- generate ---------- */
+async function generate(append = false, focus = null) {
+  const base = append && state.profile ? state.profile : readProfile();
+  state.profile = base; save();
+  // focus = one category picked in the filter bar -> missions only of that kind
+  const p = focus ? { ...base, interests: [focus], wishes: `ONLY "${focus}" category missions (category field must be "${focus}"). ${base.wishes || ''}` } : base;
+  const n = append ? 8 : (COUNT[p.time] || 20);
+  const avoid = append ? state.missions.map(m => m.place) : [];
+  $('#genError').hidden = true;
+  $('#onboard').classList.add('hide');
+  $('#card').classList.remove('show');
+  map.flyTo([state.spawn.lat, state.spawn.lng], 15, { duration: 1 });
+  scanning(true);
+  try {
+    // Real places: Gemini may only pick from OpenStreetMap candidates near the player.
+    const cands = candidatesFor(p, avoid);
+    const sys = missionSystem(p, n, avoid) + (cands.length ? `
+IMPORTANT: choose every mission ONLY from the CANDIDATES list (real places from OpenStreetMap). Put the candidate id into "poi" and use its exact name as "place". Pick a varied, fun mix that matches the player.` : '');
+    const userText = profileText(p) + (cands.length ? '\n\nCANDIDATES (id|name|type|category):\n' + cands.map(x => `${x.id}|${x.n}|${x.k}|${x.c}`).join('\n') : '');
+    const { text, model } = await gemini({ system: sys, parts: [{ text: userText }], search: $('#search').checked });
+    const data = parseJSON(text);
+    const list = Array.isArray(data) ? data : data.missions;
+    if (!Array.isArray(list) || !list.length) throw new Error('Gemini returned no missions. Try again.');
+    const ms = list.map((m, i) => {
+      const poi = m.poi && POIS.find(x => x.id === String(m.poi));
+      if (poi) { m.lat = poi.lat; m.lng = poi.lng; m.place = poi.n; m.mapsQuery = `${poi.n}, Linz`; m.real = true; }
+      return { ...normalize(m, i, p.city, list.length), real: !!poi };
+    });
+    const start = append ? state.missions.length : 0;
+    state.missions = append ? state.missions.concat(ms) : ms;
+    if (!append) { state.activeQuest = null; state.intro = data.intro || ''; state.verdicts = {}; state.pos = null; me.setLatLng([state.spawn.lat, state.spawn.lng]); endRoute(); }
+    state.model = model;
+    save();
+    sel = start;
+    renderAll(true);
+  } catch (e) {
+    if (!append) { $('#onboard').classList.remove('hide'); }
+    $('#genError').textContent = '⚠ ' + e.message; $('#genError').hidden = false;
+    if (append) radio('⚠ ' + e.message);
+  } finally { scanning(false); }
+}
+$('#spawnBtn').addEventListener('click', () => generate(false));
+$('#wishBtn').addEventListener('click', () => { $('#settings').classList.remove('open'); $('#editBtn').click(); });
+// Click outside the onboarding card closes it (only when missions already exist).
+$('#onboard').addEventListener('click', e => { if (e.target.id === 'onboard' && state.missions.length) { $('#onboard').classList.add('hide'); renderCard(); } });
+$('#editBtn').addEventListener('click', () => { fillProfile(state.profile); $('#onboard').classList.remove('hide'); $('#card').classList.remove('show'); });
+
+/* ---------- rendering ---------- */
+function renderHud() {
+  const L2 = levelOf(state.xp);
+  $('#lvl').textContent = `LVL ${L2.idx + 1} · ${L2.name}`;
+  $('#xpfill').style.width = Math.max(3, Math.min(100, L2.pct)) + '%';
+  $('#xptext').textContent = L2.next ? `${state.xp} / ${L2.next} XP` : `${state.xp} XP`;
+  $('#lvl').textContent = L2.name;
+  $('#ringNum').textContent = L2.idx + 1;
+  $('#ring').style.setProperty('--p', Math.max(4, Math.min(100, L2.pct)));
+  $('#cityName').textContent = (state.profile?.city || 'Linz').split(',')[0];
+  $('#obCity').textContent = (state.profile?.city || $('#city').value || 'Linz').split(',')[0];
+}
+function radio(text) {
+  const r = $('#radio');
+  if (!text) { r.classList.remove('show'); return; }
+  r.innerHTML = `<b>📻 MIRA</b>${esc(text)}`;
+  r.classList.add('show');
+}
+function renderMarkers(fit) {
+  layer.clearLayers();
+  const pts = [[state.spawn.lat, state.spawn.lng]];
+  state.missions.forEach((m, i) => {
+    if (!visible(m)) return;
+    const done = !!state.done[m.id];
+    const icon = L.divIcon({ className: '', iconSize: [40, 40], iconAnchor: [20, 20],
+      html: `<div class="pin${fit ? ' fresh' : ''}${done ? ' done' : ''}${i === sel ? ' sel' : ''}" style="--c:${colorOf(m.category)};animation-delay:${(i % 6) * 0.08}s, ${(i * 0.45).toFixed(2)}s">${esc(m.emoji)}<i>${done ? '✓' : i + 1}</i></div>` });
+    L.marker([m.lat, m.lng], { icon, zIndexOffset: i === sel ? 500 : 0 }).on('click', e => {
+      const p = e.originalEvent; burst(p.clientX, p.clientY, colorOf(m.category), 16, 60); select(i);
+    }).addTo(layer);
+    if (!done) pts.push([m.lat, m.lng]);
+  });
+  if (pts.length > 1 && !route) L.polyline(pts, { color: '#ff2d87', weight: 4, opacity: .9, dashArray: '1 11', lineCap: 'round', className: 'route' }).addTo(layer);
+  if (fit && state.missions.length) {
+    // frame the dense core of the missions; far-away outliers don't zoom the map out
+    const vis = state.missions.filter(visible);
+    if (!vis.length) return;
+    const med = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+    const mLat = med(vis.map(m => m.lat)), mLng = med(vis.map(m => m.lng));
+    const core = vis.filter(m => Math.abs(m.lat - mLat) < .018 && Math.abs(m.lng - mLng) < .027);
+    const b = L.latLngBounds((core.length ? core : vis).map(m => [m.lat, m.lng]));
+    // Close-up of ~2 districts around the missions; the centre is shifted up so the card doesn't cover the pins.
+    // visible window = between the top bars (~120px) and the card + tile row
+    const cardH = ($('#card').offsetHeight || 300) + 110, topH = 120;
+    const z = Math.min(16.5, Math.max(14, map.getBoundsZoom(b, false, L.point(80, cardH + topH))));
+    const c = map.unproject(map.project(b.getCenter(), z).add([0, (cardH - topH) / 2]), z);
+    map.flyTo(c, z, { duration: 1.1 });
+  }
+}
+function originFor(i) { return i > 0 ? state.missions[i - 1].mapsQuery : (state.spawn?.label || ''); }
+function dirUrl(m, origin) {
+  let u = `https://www.google.com/maps/dir/?api=1&destination=${enc(m.mapsQuery)}&travelmode=${state.profile?.transport || 'walking'}`;
+  if (origin) u += `&origin=${enc(origin)}`;
+  return u;
+}
+function routeAllUrl() {
+  const open = state.missions.filter(m => !state.done[m.id]);
+  if (!open.length) return null;
+  const tm = state.profile?.transport === 'transit' ? 'walking' : (state.profile?.transport || 'walking');
+  let u = `https://www.google.com/maps/dir/?api=1&destination=${enc(open[open.length - 1].mapsQuery)}&travelmode=${tm}&origin=${enc(state.spawn.label)}`;
+  const way = open.slice(0, -1).map(m => enc(m.mapsQuery));
+  if (way.length) u += `&waypoints=${way.join('%7C')}`;
+  return u;
+}
+function renderCard() {
+  const m = state.missions[sel];
+  const card = $('#card');
+  if (!m) { card.classList.remove('show'); return; }
+  const done = !!state.done[m.id], v = state.verdicts[m.id];
+  const r = route && route.i === sel ? route : null;
+  card.style.borderColor = colorOf(m.category) + '55';
+  card.innerHTML = `
+    <div class="mtop"><span class="pill" style="background:${colorOf(m.category)}">${esc(m.category)}</span><span style="color:var(--muted)">Mission ${sel + 1} of ${state.missions.length}</span></div>
+    <h2 style="margin-top:10px">${esc(m.emoji)} ${esc(m.title)}</h2>
+    <div class="place">${esc(m.place)}</div>
+    <div class="meta2"><span class="xp">+${m.xp} XP</span><span>⏱ ${esc(m.minutes)} min</span>${m.cost ? `<span>${esc(m.cost)}</span>` : ''}</div>
+    ${m.phrase && !r ? `<div class="tip"><em>🗣 ${esc(m.phrase)}</em></div>` : ''}
+    ${r ? `<div class="eta">${r.loading ? '<span style="margin:0">Finding the way…</span>' : `<b>${r.min} min</b><span>${r.km}</span><div class="step">${esc(r.step)}</div>`}</div>` : `<p class="obj">${esc(m.objective)}</p>`}
+    ${v ? `<div class="verdict ${v.ok ? 'ok' : 'bad'}">${esc(v.text)}</div>` : ''}
+    <div class="acts">
+      ${done
+        ? `<button class="btn primary" data-act="next">Next mission →</button><button class="btn icon" data-act="undo" title="Undo">↺</button>`
+        : r
+          ? `<button class="btn primary" data-act="proof">📸 I'm here</button><button class="btn icon" data-act="end" title="End route">✕</button>`
+          : `<button class="btn primary" data-act="route">Route</button><button class="btn icon" data-act="proof" title="I'm here — prove it">📸</button>`}
+    </div>`;
+  card.classList.add('show');
+  return;
+  card.innerHTML = `
+    <div class="mtop"><span class="pill" style="background:${colorOf(m.category)}">${esc(m.category)}</span>
+      <span style="color:var(--violet)">+${m.xp} XP · ${esc(m.minutes)} min</span></div>
+    <h2>${esc(m.emoji)} ${esc(m.title)}</h2>
+    <div class="place">${esc(m.place)}</div>
+    <p class="obj">${esc(m.objective)}</p>
+    ${m.phrase ? `<div class="tip"><em>🗣 ${esc(m.phrase)}</em></div>` : ''}
+    ${v ? `<div class="verdict ${v.ok ? 'ok' : 'bad'}">${esc(v.text)}</div>` : ''}
+    <div class="acts">
+      ${done
+        ? `<button class="btn primary" data-act="next">Next mission →</button><button class="btn" data-act="undo">Undo</button>`
+        : `<a class="btn primary" target="_blank" rel="noopener" id="startBtn">Go there</a><button class="btn" data-act="proof">📸 I'm here</button>`}
+    </div>`;
+  if ($('#startBtn')) $('#startBtn').href = dirUrl(m, originFor(sel));
+  card.classList.add('show');
+}
+function renderAll(fit) {
+  renderHud();
+  renderMarkers(fit);
+  renderCard();
+  radio(state.intro);
+  renderTiles();
+  renderInfo();
+  renderFilters();
+}
+function renderFilters() {
+  const f = $('#filters');
+  f.classList.toggle('show', state.missions.length > 0);
+  const count = c => state.missions.filter(m => m.category === c).length;
+  f.innerHTML = `<button class="fchip${filter.size ? '' : ' on'}" data-f="">All <b>${state.missions.length}</b></button>` +
+    FILTERS.map(([c, e]) => `<button class="fchip${filter.has(c) ? ' on' : ''}" data-f="${c}" style="--c:${colorOf(c)}">${e} ${c}${count(c) ? ` <b>${count(c)}</b>` : ''}</button>`).join('');
+}
+$('#filters').addEventListener('click', e => {
+  const b = e.target.closest('.fchip'); if (!b) return;
+  const c = b.dataset.f;
+  const r = b.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, c ? colorOf(c) : '#007AFF', 10, 40);
+  state.activeQuest = null;   // picking a category leaves quest view
+  if (!c) filter.clear();
+  else if (filter.has(c)) filter.delete(c);
+  else filter.add(c);
+  // nothing of this kind yet -> ask Gemini for missions of exactly this category
+  if (c && filter.has(c) && !state.missions.some(m => m.category === c) && !document.body.classList.contains('scanning')) { renderFilters(); generate(true, c); return; }
+  if (!visible(state.missions[sel] || {})) sel = Math.max(0, state.missions.findIndex(visible));
+  renderMarkers(true); renderTiles(); renderFilters(); renderCard(); renderAmbient();
+});
+function renderInfo() {
+  const total = state.missions.length, done = state.missions.filter(m => state.done[m.id]).length;
+  $('#infoCity').textContent = (state.profile?.city || 'Linz').split(',')[0];
+  $('#infoProg').textContent = total ? `${done} / ${total} missions` : 'No missions yet';
+  $('#infoBar').style.width = total ? (done / total * 100) + '%' : '0';
+}
+const tick = () => { $('#infoTime').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+tick(); setInterval(tick, 30000);
+// Live weather from Open-Meteo (free, no key).
+(async () => {
+  try {
+    const d = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${state.spawn.lat}&longitude=${state.spawn.lng}&current=temperature_2m,weather_code`)).json();
+    const c = d.current.weather_code;
+    const icon = c === 0 ? '☀️' : c <= 2 ? '🌤' : c === 3 ? '☁️' : c <= 48 ? '🌫' : c <= 67 ? '🌧' : c <= 77 ? '🌨' : c <= 82 ? '🌦' : '⛈';
+    $('#infoWeather').textContent = `${icon} ${Math.round(d.current.temperature_2m)}°`;
+  } catch { $('#infoWeather').textContent = ''; }
+})();
+function renderTiles() {
+  const t = $('#tiles');
+  t.classList.toggle('show', state.missions.length > 0);
+  t.innerHTML = state.missions.map((m, i) => !visible(m) ? '' :
+    `<button class="tile${i === sel ? ' sel' : ''}${state.done[m.id] ? ' done' : ''}" data-i="${i}" style="--c:${colorOf(m.category)}" title="${esc(m.title)}">${esc(m.emoji)}</button>`
+  ).join('') + `<button class="tile add" data-more="1" title="More missions">+</button>`;
+}
+$('#tiles').addEventListener('click', e => {
+  const b = e.target.closest('.tile'); if (!b) return;
+  const r = b.getBoundingClientRect();
+  if (b.dataset.more) { burst(r.left + r.width / 2, r.top + r.height / 2, '#007AFF', 12, 50); if (!document.body.classList.contains('scanning')) generate(true); return; }
+  const m = state.missions[Number(b.dataset.i)];
+  burst(r.left + r.width / 2, r.top + r.height / 2, colorOf(m?.category), 14, 55);
+  select(Number(b.dataset.i));
+});
+/* ---------- ambient real places (small dots, filtered) ---------- */
+const ambientLayer = L.layerGroup().addTo(map);
+const canvasR = L.canvas({ padding: .3 });
+// Icon per real place type (OSM amenity/leisure/shop + cuisine/sport)
+function poiEmoji(x) {
+  const k = x.k;
+  const rules = [[/sushi|japanese|ramen/, '🍣'], [/thai|vietnamese|noodle|asian|chinese|korean/, '🍜'], [/indian/, '🍛'], [/pizza|italian/, '🍕'], [/burger|american/, '🍔'],
+    [/kebab|turkish|arab|persian|greek|balkan/, '🥙'], [/ice_cream/, '🍦'], [/^cafe/, '☕'], [/bakery|cake/, '🥐'], [/^fast_food/, '🍟'], [/^restaurant/, '🍽'],
+    [/^pub|biergarten/, '🍺'], [/^bar/, '🍸'], [/nightclub/, '🪩'], [/cinema/, '🎬'], [/theatre/, '🎭'], [/museum/, '🏛'], [/gallery|arts_centre/, '🖼'],
+    [/soccer/, '⚽'], [/tennis/, '🎾'], [/basketball/, '🏀'], [/beachvolleyball|volleyball/, '🏐'], [/swimming/, '🏊'], [/skateboard/, '🛹'], [/climbing/, '🧗'],
+    [/fitness|sports_centre|yoga|gymnastics/, '💪'], [/pitch|stadium|athletics|running/, '🏟'], [/park|garden/, '🌳'], [/viewpoint/, '🔭'], [/attraction|theme_park|zoo/, '🎡'],
+    [/escape_game|bowling|amusement/, '🎳'], [/library/, '📚'], [/supermarket/, '🛒'], [/mall|department/, '🛍'], [/books/, '📖'], [/music/, '🎵'], [/mobile_phone/, '📱'],
+    [/bank/, '🏦'], [/post_office/, '📮'], [/townhall/, '🏛'], [/marketplace/, '🧺'], [/community_centre/, '🤝']];
+  return (rules.find(([re]) => re.test(k)) || [0, CAT_EMOJI[x.c] || '📍'])[1];
+}
+let ambTimer = null;
+function renderAmbient() {
+  ambientLayer.clearLayers();
+  if (!POIS.length || map.getZoom() < 14) return;
+  const taken = new Set(state.missions.map(m => m.place));
+  const b = map.getBounds().pad(.1), c = map.getCenter();
+  const list = POIS.filter(x => (!filter.size || filter.has(x.c)) && !taken.has(x.n) && b.contains([x.lat, x.lng]))
+    .sort((a, z) => distKm(a, { lat: c.lat, lng: c.lng }) - distKm(z, { lat: c.lat, lng: c.lng }))
+    .slice(0, map.getZoom() >= 16 ? 150 : 80);
+  list.forEach((x, i) => {
+    L.marker([x.lat, x.lng], { zIndexOffset: -200, icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13],
+      html: `<div class="poi" style="--c:${colorOf(x.c)};animation-delay:${Math.min(i * 4, 300)}ms">${poiEmoji(x)}</div>` }) })
+      .bindTooltip(`${x.n}`, { direction: 'top', offset: [0, -12] })
+      .on('click', e => addPoiMission(x, e))
+      .addTo(ambientLayer);
+  });
+}
+map.on('moveend', () => { clearTimeout(ambTimer); ambTimer = setTimeout(renderAmbient, 150); });
+function addPoiMission(x, e) {
+  const p = e.originalEvent; if (p) burst(p.clientX, p.clientY, colorOf(x.c), 14, 50);
+  const m = { id: 'poi_' + x.id, title: x.n, category: x.c, emoji: CAT_EMOJI[x.c] || '📍', place: x.n, mapsQuery: `${x.n}, Linz`, lat: x.lat, lng: x.lng,
+    objective: `Visit ${x.n} and snap a photo to check in.`, tip: '', phrase: '', minutes: 20, cost: '', xp: 60, real: true };
+  if (!state.missions.some(y => y.id === m.id)) state.missions.push(m);
+  save(); renderAll(false); renderAmbient();
+  select(state.missions.findIndex(y => y.id === m.id));
+}
+
+/* ---------- in-app routing (OpenStreetMap routing, foot / bike) ---------- */
+let route = null;
+const routeLayer = L.layerGroup().addTo(map);
+const ARROWS = { left: '←', right: '→', 'slight left': '↖', 'slight right': '↗', 'sharp left': '↰', 'sharp right': '↱', straight: '↑', uturn: '↩' };
+function stepText(s) {
+  if (!s) return 'Follow the blue line';
+  const t = s.maneuver?.type, mod = s.maneuver?.modifier, name = s.name ? ` onto ${s.name}` : '';
+  if (t === 'depart') return `↑ Head ${s.maneuver.bearing_after != null ? ['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(s.maneuver.bearing_after / 45) % 8] : 'out'}${s.name ? ' on ' + s.name : ''}`;
+  if (t === 'arrive') return '🏁 You have arrived';
+  return `${ARROWS[mod] || '↑'} ${mod ? mod[0].toUpperCase() + mod.slice(1) : 'Continue'}${name}`;
+}
+async function startRoute(i) {
+  const m = state.missions[i];
+  const from = me.getLatLng();
+  const profile = state.profile?.transport === 'bicycling' ? 'routed-bike' : 'routed-foot';
+  route = { i, loading: true };
+  renderMarkers(false); renderCard();
+  try {
+    const url = `https://routing.openstreetmap.de/${profile}/route/v1/driving/${from.lng},${from.lat};${m.lng},${m.lat}?overview=full&geometries=geojson&steps=true`;
+    const d = await (await fetch(url)).json();
+    const r = d.routes?.[0];
+    if (!r) throw new Error('No route found');
+    const pts = r.geometry.coordinates.map(([x, y]) => [y, x]);
+    routeLayer.clearLayers();
+    L.polyline(pts, { color: '#fff', weight: 11, opacity: .95, lineCap: 'round', lineJoin: 'round' }).addTo(routeLayer);
+    L.polyline(pts, { color: '#007AFF', weight: 6, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(routeLayer);
+    const steps = r.legs[0].steps;
+    const min = Math.max(1, Math.round(r.duration / 60));
+    route = { i, min, km: r.distance >= 1000 ? (r.distance / 1000).toFixed(1) + ' km' : Math.round(r.distance) + ' m', step: stepText(steps[0]?.maneuver?.type === 'depart' && steps[1] ? steps[1] : steps[0]) };
+    renderCard();
+    // zoom in on the player at the start of the route (route visible ahead), like turn-by-turn navigation
+    const z = 17, off = (($('#card').offsetHeight || 300) + 110 - 120) / 2;
+    map.flyTo(map.unproject(map.project(from, z).add([0, off]), z), z, { duration: 1.4 });
+  } catch (e) {
+    route = null; routeLayer.clearLayers(); renderCard();
+    radio('⚠ Route: ' + e.message);
+  }
+}
+function endRoute() { route = null; routeLayer.clearLayers(); }
+
+function select(i) {
+  if (route && route.i !== ((i + state.missions.length) % state.missions.length)) endRoute();
+  sel = (i + state.missions.length) % state.missions.length;
+  renderMarkers(false); renderCard(); renderTiles();
+  // card swaps in with a springy blur-slide; selected tile bounces
+  $('#card').animate([
+    { opacity: 0, transform: 'translate(-50%, 24px) scale(.94)', filter: 'blur(8px)' },
+    { opacity: 1, transform: 'translate(-50%, -4px) scale(1.01)', filter: 'blur(0)' },
+    { opacity: 1, transform: 'translate(-50%, 0) scale(1)', filter: 'blur(0)' }
+  ], { duration: 520, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+  spring($('.tile.sel'), .7);
+  const m = state.missions[sel];
+  // keep the selected pin visible above the card
+  const z = map.getZoom(), off = (($('#card').offsetHeight || 260) + 120) / 2;
+  map.flyTo(map.unproject(map.project([m.lat, m.lng], z).add([0, off]), z), z, { duration: .8 });
+}
+
+/* ---------- card actions ---------- */
+$('#card').addEventListener('click', e => {
+  const nav = e.target.closest('[data-nav]'); if (nav) { select(sel + Number(nav.dataset.nav)); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const m = state.missions[sel];
+  if (b.dataset.act === 'done') complete(m, false);
+  if (b.dataset.act === 'undo') undo(m);
+  if (b.dataset.act === 'route') startRoute(sel);
+  if (b.dataset.act === 'end') { endRoute(); renderMarkers(false); renderCard(); }
+  if (b.dataset.act === 'next') { const n = state.missions.findIndex(x => visible(x) && !state.done[x.id]); if (n >= 0) select(n); else if (!state.activeQuest) generate(true); else openQuests(); }
+  if (b.dataset.act === 'proof') $('#proofInput').click();
+});
+$('#proofInput').addEventListener('change', async e => {
+  const file = e.target.files?.[0]; e.target.value = '';
+  const m = state.missions[sel]; if (!file || !m) return;
+  const acts = $('#card .acts');
+  const w = document.createElement('div'); w.className = 'verdict wait'; w.textContent = '🔍 Mira is checking your proof…';
+  acts.before(w);
+  try {
+    const b64 = await fileToJpegBase64(file);
+    const { text } = await gemini({
+      system: `You are Mira, the mission verifier in SPAWNPOINT. Judge a photo submitted as proof for a city mission. Be lenient and fun: pass if the photo plausibly relates to the objective or the place (sign, building, food, gear, ticket, view). Fail only if clearly unrelated. Reply in ${state.profile?.lang || 'English'}. Respond ONLY with JSON: {"passed": true or false, "comment": "one witty sentence about what you see"}`,
+      parts: [{ text: `Mission: ${m.title}\nPlace: ${m.place}\nObjective: ${m.objective}` }, { inlineData: { mimeType: 'image/jpeg', data: b64 } }]
+    });
+    const r = parseJSON(text);
+    const ok = r.passed === true || r.passed === 'true';
+    state.verdicts[m.id] = { ok, text: (ok ? '✅ ' : '❌ ') + (r.comment || (ok ? 'Proof accepted.' : 'Not quite.')) };
+    save();
+    if (ok) complete(m, true); else renderCard();
+  } catch (err) { w.className = 'verdict bad'; w.textContent = '⚠ ' + err.message; }
+});
+function fileToJpegBase64(file, max = 1024) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read this image (use JPG or PNG).')); };
+    img.src = url;
+  });
+}
+function complete(m, verified) {
+  if (state.done[m.id]) return;
+  const before = levelOf(state.xp).idx;
+  state.done[m.id] = true; state.xp += m.xp;
+  // You "arrived": the player marker moves to the mission spot and the route is cleared.
+  endRoute(); state.pos = { lat: m.lat, lng: m.lng }; me.setLatLng([m.lat, m.lng]);
+  save();
+  const after = levelOf(state.xp);
+  renderAll(false);
+  confetti();
+  spring($('#ring'), .5);
+  if (after.idx > before) banner('LEVEL UP', after.name, true);
+  else banner('MISSION COMPLETE', `+${m.xp} XP${verified ? ' · VERIFIED BY GEMINI' : ''}`, false);
+  const next = state.missions.findIndex(x => visible(x) && !state.done[x.id]);
+  if (next >= 0) setTimeout(() => select(next), 1600);
+}
+function undo(m) {
+  if (!state.done[m.id]) return;
+  delete state.done[m.id]; delete state.verdicts[m.id];
+  state.xp = Math.max(0, state.xp - m.xp); save(); renderAll(false);
+}
+
+/* ---------- banner + sound ---------- */
+let bannerTimer = null;
+function banner(title, sub, up) {
+  const b = $('#banner');
+  b.innerHTML = `<div class="${up ? 'up' : ''}">${esc(title)}<small>${esc(sub)}</small></div>`;
+  b.classList.add('show'); clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => b.classList.remove('show'), 2400);
+  try {
+    const ctx = banner.ctx || (banner.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    (up ? [523, 659, 784, 1047] : [659, 988]).forEach((f, i) => {
+      const t = ctx.currentTime + i * 0.11, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.32);
+    });
+  } catch {}
+}
+
+/* ---------- demo + reset ---------- */
+const DEMO = {
+  intro: "Mira here. You just spawned at Dynatrace HQ with an empty fridge and zero local friends. Let's fix that.",
+  missions: [
+    { title: 'Paper Trail', category: 'Essentials', emoji: '🗂', place: 'Bürgerservice, Neues Rathaus', mapsQuery: 'Neues Rathaus Linz, Hauptstraße 1-5, 4041 Linz', lat: 48.3129, lng: 14.2852, objective: 'Ask the citizen service desk what you need for your Meldezettel.', tip: 'Bring your passport and the form signed by your landlord.', phrase: '"Ich möchte meinen Wohnsitz anmelden." = I want to register my address.', minutes: 30, cost: 'free', xp: 200 },
+    { title: 'Sweet Initiation', category: 'Food', emoji: '🍰', place: 'Konditorei Jindrak', mapsQuery: 'Konditorei Jindrak Herrenstraße Linz', lat: 48.3029, lng: 14.2869, objective: "Order a slice of Linzer Torte, the city's signature cake.", tip: 'Pair it with a Melange (Austrian milk coffee).', phrase: '"Ein Stück Linzer Torte, bitte."', minutes: 25, cost: '~6 €', xp: 100 },
+    { title: 'Danube Sprint', category: 'Sport', emoji: '🏃', place: 'Donaulände', mapsQuery: 'Donaulände Linz', lat: 48.3077, lng: 14.2935, objective: 'Run 2 km along the Danube between Lentos and Brucknerhaus.', tip: 'The steps by the Lentos are a popular meeting spot.', phrase: '', minutes: 30, cost: 'free', xp: 150 },
+    { title: 'Mountain Express', category: 'Culture', emoji: '🚋', place: 'Pöstlingbergbahn', mapsQuery: 'Pöstlingbergbahn Hauptplatz Linz', lat: 48.3059, lng: 14.2862, objective: 'Ride the tram up Pöstlingberg and snap the view of the city.', tip: 'One of the steepest adhesion railways in the world.', phrase: '', minutes: 60, cost: 'tram ticket', xp: 150 },
+    { title: 'Market Recon', category: 'Shopping', emoji: '🥕', place: 'Südbahnhofmarkt', mapsQuery: 'Südbahnhofmarkt Linz', lat: 48.2951, lng: 14.2936, objective: 'Buy a local snack and ask the seller for their favourite.', tip: 'Go in the morning for the best choice.', phrase: '"Was empfehlen Sie?" = What do you recommend?', minutes: 30, cost: '~5 €', xp: 120 },
+    { title: 'Concert Hall Recon', category: 'Music', emoji: '🎻', place: 'Brucknerhaus', mapsQuery: 'Brucknerhaus Linz', lat: 48.3088, lng: 14.2957, objective: 'Check the concert programme and grab a flyer for an upcoming show.', tip: 'Named after Anton Bruckner, the composer from Upper Austria.', phrase: '', minutes: 20, cost: 'free', xp: 100 },
+    { title: 'Live Music Hunt', category: 'Music', emoji: '🎸', place: 'Posthof', mapsQuery: 'Posthof Linz', lat: 48.3097, lng: 14.3113, objective: 'Find a gig you would actually go to this month.', tip: 'Linz’ go-to venue for indie, rock and comedy nights.', phrase: '', minutes: 25, cost: 'free', xp: 100 },
+    { title: 'Future Lab', category: 'Culture', emoji: '🤖', place: 'Ars Electronica Center', mapsQuery: 'Ars Electronica Center Linz', lat: 48.3096, lng: 14.2843, objective: 'Snap the glowing facade from the Danube bridge.', tip: 'The building lights up in colour at night.', phrase: '', minutes: 30, cost: 'free outside', xp: 150 },
+    { title: 'Art Box', category: 'Culture', emoji: '🖼', place: 'Lentos Kunstmuseum', mapsQuery: 'Lentos Kunstmuseum Linz', lat: 48.3077, lng: 14.2899, objective: 'Find the glass box museum on the river and photograph it.', tip: 'Also lights up after dark.', phrase: '', minutes: 20, cost: 'free outside', xp: 80 },
+    { title: 'Dragon Ride', category: 'Fun', emoji: '🐉', place: 'Grottenbahn Pöstlingberg', mapsQuery: 'Grottenbahn Pöstlingberg Linz', lat: 48.3238, lng: 14.2592, objective: 'Ride the dragon train through the fairy-tale grotto.', tip: 'Right at the top station of the Pöstlingberg tram.', phrase: '', minutes: 40, cost: '~7 €', xp: 150 },
+    { title: 'Green Escape', category: 'Nature', emoji: '🌵', place: 'Botanischer Garten Linz', mapsQuery: 'Botanischer Garten Linz', lat: 48.2965, lng: 14.2683, objective: 'Find the cactus collection and take a photo.', tip: 'One of the biggest cactus collections in Europe.', phrase: '', minutes: 45, cost: '~5 €', xp: 120 },
+    { title: 'Coffeehouse Rules', category: 'Coffee', emoji: '☕', place: 'Café Traxlmayr', mapsQuery: 'Café Traxlmayr Linz', lat: 48.3033, lng: 14.2864, objective: 'Order a Melange and stay 20 minutes like a local.', tip: 'Your coffee comes with a glass of water. No one will rush you.', phrase: '"Zahlen, bitte!" = The bill, please!', minutes: 30, cost: '~5 €', xp: 100 }
+  ]
+};
+function loadDemo() {
+  state.profile = readProfile();
+  state.spawn = state.spawn || DEFAULT_SPAWN;
+  state.missions = DEMO.missions.map((m, i) => ({ ...m, id: 'demo_' + i }));
+  state.missions.forEach(m => delete state.done[m.id]);
+  state.intro = DEMO.intro; state.verdicts = {}; state.model = 'demo'; state.pos = null; endRoute();
+  me.setLatLng([state.spawn.lat, state.spawn.lng]);
+  save(); sel = 0;
+  $('#onboard').classList.add('hide'); $('#settings').classList.remove('open');
+  renderAll(true);
+}
+$('#demoBtn').addEventListener('click', loadDemo);
+$('#obDemo').addEventListener('click', loadDemo);
+let armed = false;
+$('#resetBtn').addEventListener('click', () => {
+  const b = $('#resetBtn');
+  if (!armed) { armed = true; b.textContent = '⚠ Click again'; setTimeout(() => { armed = false; b.textContent = '🗑 Reset'; }, 3000); return; }
+  armed = false; b.textContent = '🗑 Reset';
+  state = { profile: state.profile, spawn: DEFAULT_SPAWN, missions: [], done: {}, verdicts: {}, xp: 0, intro: '', model: '' };
+  save(); layer.clearLayers(); me.setLatLng([DEFAULT_SPAWN.lat, DEFAULT_SPAWN.lng]);
+  $('#card').classList.remove('show'); $('#tiles').classList.remove('show'); radio('');
+  openOnboard(account ? 4 : 0); $('#settings').classList.remove('open');
+  map.flyTo([DEFAULT_SPAWN.lat, DEFAULT_SPAWN.lng], 14); renderHud();
+});
+
+/* ---------- account (local profile, stored only in this browser) ---------- */
+const AVATARS = [
+  ['🧑‍💻', 'linear-gradient(135deg,#ffd1e8,#c9b6ff)'], ['🦊', 'linear-gradient(135deg,#ffe0b8,#ffb3a7)'],
+  ['🐼', 'linear-gradient(135deg,#e3f2ff,#c9d6ff)'], ['🐸', 'linear-gradient(135deg,#d9ffe8,#a8f0d0)'],
+  ['🦄', 'linear-gradient(135deg,#ffe3f7,#d7c8ff)'], ['🐱', 'linear-gradient(135deg,#fff3c4,#ffd39e)'],
+  ['🧑‍🚀', 'linear-gradient(135deg,#d6ecff,#b7c7ff)'], ['👾', 'linear-gradient(135deg,#efe0ff,#c4b5fd)']
+];
+let account = jsonGet('sp_account', null);
+let editing = false, pickAv = 0;
+const avBg = a => (AVATARS.find(x => x[0] === a) || AVATARS[0])[1];
+function applyAvatar() {
+  const a = account?.avatar || '🙂';
+  const btn = $('#avatarBtn');
+  btn.textContent = a; btn.style.setProperty('--avbg', account ? avBg(a) : 'linear-gradient(135deg,#eee,#d8d8e0)');
+  me.setIcon(L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11],
+    html: account ? `<div class="me av"><b style="--avbg:${avBg(a)}">${a}</b><span class="radar"></span></div>` : '<div class="me"><b></b><span class="radar"></span></div>' }));
+}
+function renderAccount() {
+  const p = $('#account');
+  if (!account || editing) {
+    const name = account?.name || '';
+    p.innerHTML = `
+      <div class="big" style="--avbg:${AVATARS[pickAv][1]}">${AVATARS[pickAv][0]}</div>
+      <h3>${account ? 'Edit profile' : 'Create your player'}</h3>
+      <div class="sub">Pick an avatar and a name</div>
+      <div class="avpick">${AVATARS.map((a, i) => `<button data-av="${i}" class="${i === pickAv ? 'on' : ''}" style="--avbg:${a[1]}">${a[0]}</button>`).join('')}</div>
+      <input id="accName" type="text" maxlength="20" placeholder="Your name" value="${esc(name)}">
+      <button class="btn primary" data-acc="save">Continue</button>
+      ${account ? '<button class="btn" data-acc="cancel">Cancel</button>' : ''}`;
+  } else {
+    const L2 = levelOf(state.xp);
+    const done = state.missions.filter(m => state.done[m.id]).length;
+    p.innerHTML = `
+      <div class="big" style="--avbg:${avBg(account.avatar)}">${account.avatar}</div>
+      <h3>${esc(account.name)}</h3>
+      <div class="sub">Level ${L2.idx + 1} · ${L2.name} · ${esc((state.profile?.city || 'Linz').split(',')[0])}</div>
+      <div class="stats"><div><b>${state.xp}</b><span>XP</span></div><div><b>${done}</b><span>Missions</span></div><div><b>${L2.idx + 1}</b><span>Level</span></div></div>
+      <button class="btn" data-acc="edit">Edit profile</button>
+      <button class="btn" data-acc="out" style="color:#ff3b30">Sign out</button>`;
+  }
+}
+$('#avatarBtn').addEventListener('click', () => {
+  $('#settings').classList.remove('open');
+  editing = false; pickAv = Math.max(0, AVATARS.findIndex(a => a[0] === account?.avatar));
+  renderAccount(); $('#account').classList.toggle('open');
+  $('#avatarBtn').animate([{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(-18deg) scale(1.18)' }, { transform: 'rotate(10deg) scale(.95)' }, { transform: 'rotate(0) scale(1)' }], { duration: 600, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+  const r = $('#avatarBtn').getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, null, 16, 60);
+  if ($('#account').classList.contains('open')) $('#account').animate([{ opacity: 0, transform: 'translateY(-12px) scale(.92)', transformOrigin: 'top left' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+});
+$('#account').addEventListener('click', e => {
+  const av = e.target.closest('[data-av]');
+  if (av) { const name = $('#accName')?.value; pickAv = Number(av.dataset.av); renderAccount(); if (name != null) $('#accName').value = name; return; }
+  const b = e.target.closest('[data-acc]'); if (!b) return;
+  const act = b.dataset.acc;
+  if (act === 'save') {
+    const name = $('#accName').value.trim() || 'Player';
+    account = { name, avatar: AVATARS[pickAv][0] }; jsonSet('sp_account', account);
+    editing = false; applyAvatar(); renderAccount();
+  }
+  if (act === 'cancel') { editing = false; renderAccount(); }
+  if (act === 'edit') { editing = true; renderAccount(); }
+  if (act === 'out') { account = null; try { localStorage.removeItem('sp_account'); } catch {} applyAvatar(); renderAccount(); }
+});
+$('#gear').addEventListener('click', () => $('#account').classList.remove('open'));
+
+/* ---------- prologue (splash → avatar → profile → interests) ---------- */
+let obStep = 0, obAv = 0;
+function renderObAvatar(dir = 0) {
+  const el = $('#obAv');
+  el.textContent = AVATARS[obAv][0];
+  el.style.setProperty('--avbg', AVATARS[obAv][1]);
+  $('#obAvDots').innerHTML = AVATARS.map((_, i) => `<i class="${i === obAv ? 'on' : ''}"></i>`).join('');
+  if (dir) {
+    el.animate([{ transform: `translateX(${dir * 60}px) rotate(${dir * 25}deg) scale(.6)`, opacity: 0 }, { transform: 'translateX(0) rotate(0) scale(1.08)', opacity: 1 }, { transform: 'scale(1)' }], { duration: 480, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+    const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, null, 18, 110);
+  }
+}
+function syncPicks() {
+  $$('#ob [data-set]').forEach(g => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', $('#' + g.dataset.set).value === b.dataset.val)));
+}
+function showStep(n, dir = 1) {
+  obStep = n;
+  $$('#ob .step').forEach(s => s.classList.toggle('active', Number(s.dataset.step) === n));
+  $$('#obDots i').forEach((d, i) => d.classList.toggle('on', i === n));
+  $('#obBack').style.display = n > 0 ? '' : 'none';
+  const s = $(`#ob .step[data-step="${n}"]`);
+  s.animate([{ opacity: 0, transform: `translateX(${dir * 40}px)`, filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 450, easing: 'cubic-bezier(.2,.9,.3,1.1)' });
+  if (n === 1) startGlobe(); else stopGlobe();
+  if (n === 2) { obAv = Math.max(0, AVATARS.findIndex(a => a[0] === account?.avatar)); $('#obName').value = account?.name || ''; renderObAvatar(); }
+  if (n === 3) syncPicks();
+  if (n === 4) $$('.bubbles .chip').forEach(c => { c.style.animation = 'none'; c.offsetHeight; c.style.animation = ''; });
+}
+function openOnboard(step) {
+  $('#onboard').classList.remove('hide'); $('#card').classList.remove('show');
+  $('#obContinue').style.display = state.missions.length ? '' : 'none';
+  showStep(step, 1);
+}
+$('#ob').addEventListener('click', e => {
+  if (e.target.closest('[data-next]')) {
+    if (obStep === 0) { const r = e.target.getBoundingClientRect(); confetti(); }
+    if (obStep === 1) applyCity();
+    if (obStep === 2) {
+      account = { name: $('#obName').value.trim() || 'Player', avatar: AVATARS[obAv][0] };
+      jsonSet('sp_account', account); applyAvatar();
+    }
+    showStep(obStep + 1, 1); return;
+  }
+  const avs = e.target.closest('[data-avs]');
+  if (avs) { const d = Number(avs.dataset.avs); obAv = (obAv + d + AVATARS.length) % AVATARS.length; renderObAvatar(d); return; }
+  if (e.target.closest('#obAv')) { obAv = (obAv + 1) % AVATARS.length; renderObAvatar(1); return; }
+  const pick = e.target.closest('[data-set] button');
+  if (pick) {
+    $('#' + pick.parentElement.dataset.set).value = pick.dataset.val; syncPicks();
+    const r = pick.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, '#007AFF', 10, 45);
+    spring(pick, .85); return;
+  }
+  const chip = e.target.closest('.bubbles .chip');
+  if (chip) { spring(chip, .7); if (chip.classList.contains('on')) { const r = chip.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, null, 10, 45); } }
+});
+$('#obBack').addEventListener('click', () => showStep(Math.max(0, obStep - 1), -1));
+$('#obContinue').addEventListener('click', () => { $('#onboard').classList.add('hide'); renderAll(true); });
+$('#editBtn').addEventListener('click', () => openOnboard(account ? 3 : 0));
+
+/* ---------- community layer (beta: simulated players for the demo) ---------- */
+const PLAYERS = [
+  ['Lena', 1], ['Max', 2], ['Sofia', 4], ['Jonas', 0], ['Mia', 5], ['Lukas', 6], ['Anna', 3], ['Felix', 7],
+].map(([name, a]) => ({ name, avatar: AVATARS[a][0], bg: AVATARS[a][1] }));
+const CHAT = ['Anyone up for football at 18:00? ⚽', 'Jindrak Linzer Torte is 🔥', 'Who is going to Posthof tonight?', 'Meldezettel done ✅ finally!',
+  'Coffee at Traxlmayr? ☕', 'Running along the Danube 🏃', 'Looking for a gym buddy 💪', 'This city is so pretty 😍', 'Free concert at Brucknerhaus?', 'New here, hi! 👋'];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const hash = s => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const playerLayer = L.layerGroup().addTo(map);
+let bots = [];
+function anchorPoints() {
+  const pts = state.missions.map(m => [m.lat, m.lng]);
+  return pts.length ? pts : [[state.spawn.lat, state.spawn.lng]];
+}
+function spawnBots() {
+  playerLayer.clearLayers();
+  const pts = anchorPoints();
+  bots = PLAYERS.map((p, i) => {
+    const base = pts[i % pts.length];
+    const pos = [base[0] + (Math.random() - .5) * .006, base[1] + (Math.random() - .5) * .009];
+    const mk = L.marker(pos, { zIndexOffset: -100, icon: L.divIcon({ className: 'plym', iconSize: [30, 30], iconAnchor: [15, 15],
+      html: `<div class="ply" style="--avbg:${p.bg};animation-delay:${(i * .3).toFixed(1)}s">${p.avatar}<small>${p.name}</small></div>` }) });
+    mk.on('click', e => { burst(e.originalEvent.clientX, e.originalEvent.clientY, null, 12, 50); say(i, pick(['👋 Hey!', 'Join my squad?', 'Race you to the next mission!', pick(CHAT)])); });
+    mk.addTo(playerLayer);
+    return { ...p, mk, target: pick(pts) };
+  });
+}
+// Calm, walking-speed movement: each player walks straight to a real place, waits there, then picks the next one.
+function moveBots() {
+  const pts = anchorPoints();
+  bots.forEach(b => {
+    if (b.wait > 0) { b.wait--; return; }
+    const cur = b.mk.getLatLng();
+    const dLat = b.target[0] - cur.lat, dLng = b.target[1] - cur.lng, d = Math.hypot(dLat, dLng * .67);
+    if (d < .00025) { b.wait = 3 + Math.floor(Math.random() * 6); b.target = pick(pts); return; }
+    const step = Math.min(1, .00022 / d);   // ~25 m per tick
+    b.mk.setLatLng([cur.lat + dLat * step, cur.lng + dLng * step]);
+  });
+}
+function say(i, text) {
+  const el = bots[i]?.mk.getElement()?.querySelector('.ply'); if (!el) return;
+  el.querySelector('.say')?.remove();
+  const s = document.createElement('div'); s.className = 'say'; s.textContent = text; el.appendChild(s);
+  setTimeout(() => s.remove(), 4500);
+}
+function toast(p, html) {
+  const t = document.createElement('div'); t.className = 'toast';
+  t.innerHTML = `<div class="av" style="--avbg:${p.bg}">${p.avatar}</div><div>${html}<div class="t">just now</div></div>`;
+  const f = $('#feed'); f.prepend(t);
+  t.animate([{ opacity: 0, transform: 'translateX(-30px) scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+  while (f.children.length > 4) f.lastChild.remove();
+  setTimeout(() => { t.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateX(-20px)' }], { duration: 400 }).onfinish = () => t.remove(); }, 7000);
+}
+function liveEvent() {
+  if (!$('#onboard').classList.contains('hide')) return;
+  const i = Math.floor(Math.random() * PLAYERS.length), p = PLAYERS[i], m = state.missions.length ? pick(state.missions) : null, r = Math.random();
+  if (r > .7 && QUESTS.length) { const q = pick(QUESTS); return toast(p, `<b>${esc(p.name)}</b> is at <b>${questProgress(q, p.name)}/${q.places.length}</b> in ${q.icon} ${esc(q.title)}`); }
+  if (m && r < .4) toast(p, `<b>${esc(p.name)}</b> completed <b>${esc(m.emoji)} ${esc(m.title)}</b> <span style="color:var(--violet)">+${m.xp} XP</span>`);
+  else if (m && r < .6) toast(p, `<b>${esc(p.name)}</b> is heading to <b>${esc(m.place)}</b>`);
+  else if (r < .75) toast(p, `<b>${esc(p.name)}</b> reached <b>Level ${2 + (hash(p.name + Date.now()) % 4)}</b> 🎉`);
+  else { const msg = pick(CHAT); toast(p, `<b>${esc(p.name)}</b>: ${esc(msg)}`); }
+}
+spawnBots = () => playerLayer.clearLayers();   // no wandering players on the map anymore
+
+/* ---------- quest lines ---------- */
+const QUEST_DEFS = [
+  { id: 'asian', icon: '🍜', title: 'Asian Food Tour', desc: 'Eat your way through 10 Asian kitchens', n: 10, xp: 1000, color: '#ff7a1a', re: /asian|chinese|japanese|thai|vietnamese|sushi|korean|indian|ramen|noodle/ },
+  { id: 'coffee', icon: '☕', title: 'Coffee Crawl', desc: 'Find your favourite café among 8', n: 8, xp: 700, color: '#c9832b', re: /^cafe/ },
+  { id: 'pizza', icon: '🍕', title: 'Pizza Hunt', desc: 'Rate 8 pizzerias like a pro', n: 8, xp: 700, color: '#ff3b30', re: /pizza|italian/ },
+  { id: 'fit', icon: '💪', title: 'Fit City', desc: 'Train at 6 gyms, pitches and pools', n: 6, xp: 800, color: '#00c977', re: /fitness|sports_centre|soccer|swimming|tennis|climbing|yoga/ },
+  { id: 'green', icon: '🌳', title: 'Green Linz', desc: 'Chill in 8 parks and gardens', n: 8, xp: 600, color: '#2ecc40', re: /park|garden|viewpoint/ },
+  { id: 'culture', icon: '🏛', title: 'Culture Pass', desc: 'Visit 6 museums, theatres and galleries', n: 6, xp: 900, color: '#7b5cff', re: /museum|theatre|gallery|arts_centre/ },
+  { id: 'night', icon: '🍺', title: 'Night Owl', desc: 'Discover 8 bars and pubs', n: 8, xp: 700, color: '#ff2d87', re: /^bar|^pub|biergarten|nightclub/ },
+  { id: 'burger', icon: '🍔', title: 'Burger Quest', desc: 'Find the best burger in 6 tries', n: 6, xp: 600, color: '#ffb800', re: /burger/ }
+];
+let QUESTS = [];
+state.quests ||= {};
+function buildQuests() {
+  const used = new Set();
+  QUESTS = QUEST_DEFS.map(d => {
+    const places = POIS.filter(x => d.re.test(x.k) && !used.has(x.id) && !/ehem|geschlossen|kinder/i.test(x.n))
+      .sort((a, b) => distKm(a, state.spawn) - distKm(b, state.spawn)).slice(0, d.n);
+    places.forEach(x => used.add(x.id));
+    return { ...d, places };
+  }).filter(q => q.places.length >= 3);
+}
+const questDone = q => q.places.filter(x => state.done['q_' + q.id + '_' + x.id]).length;
+// simulated rivals: stable per player + quest, slowly "growing" during the day
+function questProgress(q, name) { const base = hash(q.id + name) % (q.places.length + 1); return Math.min(q.places.length, base + Math.floor((Date.now() / 3.6e6) % 2)); }
+function renderQuests() {
+  const sh = $('#qsheet');
+  const me = account || { name: 'You', avatar: '🙂' };
+  sh.innerHTML = `<div class="qhead"><div><h2>Quest lines</h2><div class="sub">Long missions across the city. Race other players to the finish.</div></div><button class="qclose" data-qclose>✕</button></div>` +
+    QUESTS.map((q, qi) => {
+      const done = questDone(q), total = q.places.length, pct = done / total * 100;
+      const rivals = PLAYERS.slice(0, 4).map((p, k) => ({ ...p, v: questProgress(q, p.name) }));
+      const ahead = rivals.filter(r => r.v > done).length;
+      const active = state.activeQuest === q.id;
+      return `<div class="qcard${active ? ' active' : ''}" style="--c:${q.color};animation-delay:${qi * 60}ms" data-q="${q.id}">
+        <div class="qtop"><div class="qicon">${q.icon}</div><div><div class="qtitle">${esc(q.title)}</div><div class="qdesc">${esc(q.desc)}</div></div><div class="qxp">+${q.xp} XP</div></div>
+        <div class="race"><i style="width:${pct}%"></i>
+          ${rivals.map(r => `<span class="racer" title="${esc(r.name)} ${r.v}/${total}" style="left:${r.v / total * 100}%;--avbg:${r.bg}">${r.avatar}</span>`).join('')}
+          <span class="racer you" title="You" style="left:${pct}%;--avbg:${account ? avBg(account.avatar) : '#eee'}">${me.avatar}</span></div>
+        <div class="qfoot"><span><b>${done}/${total}</b> visited</span><span>${ahead ? `${ahead} player${ahead > 1 ? 's' : ''} ahead of you` : '🥇 You are leading'}</span></div>
+        <button class="btn ${active ? '' : 'primary'} qgo" data-qgo="${q.id}">${active ? 'Stop quest' : done ? 'Continue quest' : 'Start quest'}</button>
+      </div>`;
+    }).join('');
+}
+function openQuests() {
+  if (!QUESTS.length) buildQuests();
+  renderQuests(); $('#quests').classList.add('open');
+  $('#qsheet').animate([{ transform: 'translateY(40px) scale(.95)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.9,.3,1.15)' });
+}
+function startQuest(id) {
+  const q = QUESTS.find(x => x.id === id); if (!q) return;
+  if (state.activeQuest === id) { state.activeQuest = null; save(); $('#quests').classList.remove('open'); renderAll(true); return; }
+  q.places.forEach((x, i) => {
+    const mid = 'q_' + q.id + '_' + x.id;
+    if (!state.missions.some(m => m.id === mid)) state.missions.push({ id: mid, quest: q.id, title: x.n, category: x.c, emoji: poiEmoji(x), place: x.n, mapsQuery: `${x.n}, Linz`,
+      lat: x.lat, lng: x.lng, objective: `${q.title} · stop ${i + 1} of ${q.places.length}. Visit and check in.`, tip: '', phrase: '', minutes: 30, cost: '', xp: 80, real: true });
+  });
+  state.activeQuest = id; save();
+  $('#quests').classList.remove('open');
+  sel = state.missions.findIndex(m => m.quest === id && !state.done[m.id]); if (sel < 0) sel = state.missions.findIndex(m => m.quest === id);
+  confetti(); banner(q.icon + ' QUEST STARTED', q.title.toUpperCase(), false);
+  renderAll(true);
+}
+$('#questBtn').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, null, 16, 60); openQuests(); });
+$('#quests').addEventListener('click', e => {
+  if (e.target.id === 'quests' || e.target.closest('[data-qclose]')) { $('#quests').classList.remove('open'); return; }
+  const go = e.target.closest('[data-qgo]'); if (go) { startQuest(go.dataset.qgo); return; }
+});
+fetch('linz_pois.json').then(r => r.json()).then(d => { if (!POIS.length) POIS = d; buildQuests(); });
+// quest completion check after each finished stop
+const _complete = complete;
+complete = function (m, verified) {
+  _complete(m, verified);
+  const q = m.quest && QUESTS.find(x => x.id === m.quest);
+  if (q && questDone(q) === q.places.length && !state.quests[q.id]) {
+    state.quests[q.id] = Date.now(); state.xp += q.xp; save();
+    setTimeout(() => { confetti(); confetti(); banner(q.icon + ' QUEST COMPLETE', `+${q.xp} XP BONUS`, true); renderHud(); }, 1800);
+  }
+};
+// info pill shows quest progress while a quest is active
+const _renderInfo = renderInfo;
+renderInfo = function () {
+  _renderInfo();
+  const q = state.activeQuest && QUESTS.find(x => x.id === state.activeQuest);
+  if (q) { const d = questDone(q); $('#infoProg').textContent = `${q.icon} ${d} / ${q.places.length}`; $('#infoBar').style.width = (d / q.places.length * 100) + '%'; }
+};
+function socialFor(m) {
+  const h = hash(m.id || m.title);
+  const faces = [0, 1, 2].map(k => PLAYERS[(h + k * 5) % PLAYERS.length]);
+  return `<div class="social"><span class="faces">${faces.map(p => `<span style="--avbg:${p.bg}">${p.avatar}</span>`).join('')}</span>${12 + h % 140} players did this · ${1 + h % 4} here now</div>`;
+}
+function leaderboard() {
+  const rows = PLAYERS.slice(0, 5).map((p, i) => ({ ...p, xp: 2400 - i * 310 - (hash(p.name) % 90) }));
+  if (account) rows.push({ name: account.name + ' (you)', avatar: account.avatar, bg: avBg(account.avatar), xp: state.xp, me: true });
+  rows.sort((a, b) => b.xp - a.xp);
+  return `<div class="lb"><h4>Top players in Linz</h4>${rows.map((p, i) => `<div class="${p.me ? 'me2' : ''}"><span class="rk">${i + 1}</span><span class="faces"><span style="--avbg:${p.bg}">${p.avatar}</span></span>${esc(p.name)}<span class="xp2">${p.xp} XP</span></div>`).join('')}</div>`;
+}
+setInterval(moveBots, 2000);
+setInterval(liveEvent, 8000);
+setInterval(() => { const n = 30 + Math.floor(Math.random() * 15); $('#infoOnline').textContent = `${n} online`; }, 9000);
+// social proof under every mission + leaderboard in the account sheet
+const _renderCard = renderCard;
+renderCard = function () { _renderCard(); const m = state.missions[sel]; const acts = $('#card .acts'); if (m && acts && !$('#card .social')) acts.insertAdjacentHTML('beforebegin', socialFor(m)); };
+const _renderAccount = renderAccount;
+renderAccount = function () { _renderAccount(); if (account && !editing) $('#account .stats').insertAdjacentHTML('afterend', leaderboard()); };
+const _renderAll = renderAll;
+renderAll = function (fit) {
+  if (state.missions.length && !visible(state.missions[sel] || {})) sel = Math.max(0, state.missions.findIndex(visible));
+  _renderAll(fit); if (fit || !bots.length) spawnBots(); if (fit) renderAmbient(); };
+
+/* ---------- animated globe: pick your city (Linz by default) ---------- */
+const CITIES = [
+  { name: 'Linz', country: 'Austria', lng: 14.2858, lat: 48.3069 }, { name: 'Vienna', country: 'Austria', lng: 16.3738, lat: 48.2082 },
+  { name: 'Kyiv', country: 'Ukraine', lng: 30.5234, lat: 50.4501 }, { name: 'Berlin', country: 'Germany', lng: 13.405, lat: 52.52 },
+  { name: 'London', country: 'UK', lng: -0.1276, lat: 51.5072 }, { name: 'Barcelona', country: 'Spain', lng: 2.1734, lat: 41.3851 },
+  { name: 'New York', country: 'USA', lng: -74.006, lat: 40.7128 }, { name: 'Tokyo', country: 'Japan', lng: 139.6917, lat: 35.6895 }
+];
+let cityIdx = 0, globeRot = [-14.3, -30, 0], globeRaf = null, globeLand = null, globeTween = null, globeT = 0;
+fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json').then(r => r.json()).then(w => { globeLand = topojson.feature(w, w.objects.land); }).catch(() => {});
+function drawGlobe() {
+  const cv = $('#globe'); if (!cv || !window.d3) return;
+  const ctx = cv.getContext('2d'), W = cv.width, R = W / 2 - 14;
+  const proj = d3.geoOrthographic().scale(R).translate([W / 2, W / 2]).rotate(globeRot).clipAngle(90);
+  const path = d3.geoPath(proj, ctx);
+  ctx.clearRect(0, 0, W, W);
+  const g = ctx.createRadialGradient(W * .38, W * .32, R * .1, W / 2, W / 2, R);
+  g.addColorStop(0, '#e8f2ff'); g.addColorStop(.7, '#bcd8ff'); g.addColorStop(1, '#9ec2ff');
+  ctx.beginPath(); path({ type: 'Sphere' }); ctx.fillStyle = g; ctx.fill();
+  ctx.beginPath(); path(d3.geoGraticule10()); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1; ctx.stroke();
+  if (globeLand) {
+    const lg = ctx.createLinearGradient(0, 0, W, W); lg.addColorStop(0, '#b6f0d4'); lg.addColorStop(1, '#d8c8ff');
+    ctx.beginPath(); path(globeLand); ctx.fillStyle = lg; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  const t = performance.now() / 1000;
+  CITIES.forEach((c, i) => {
+    const visibleSide = d3.geoDistance([c.lng, c.lat], [-globeRot[0], -globeRot[1]]) < Math.PI / 2; if (!visibleSide) return;
+    const [x, y] = proj([c.lng, c.lat]); const sel = i === cityIdx;
+    if (sel) { const pr = (t * 1.2) % 1; ctx.beginPath(); ctx.arc(x, y, 8 + pr * 26, 0, 7); ctx.strokeStyle = `rgba(255,45,135,${1 - pr})`; ctx.lineWidth = 3; ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(x, y, sel ? 9 : 5, 0, 7); ctx.fillStyle = sel ? '#ff2d87' : '#7b5cff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+    if (sel) { ctx.font = '700 22px Inter, sans-serif'; ctx.fillStyle = '#17142a'; ctx.textAlign = 'center'; ctx.fillText(c.name, x, y - 18); }
+  });
+  ctx.beginPath(); path({ type: 'Sphere' }); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3; ctx.stroke();
+}
+function globeLoop() {
+  if (globeTween) {
+    globeT = Math.min(1, globeT + .025);
+    const e = d3.easeCubicInOut(globeT); globeRot = globeTween(e);
+    if (globeT >= 1) globeTween = null;
+  } else globeRot = [globeRot[0] + .06, globeRot[1], 0];   // gentle idle spin
+  drawGlobe(); globeRaf = requestAnimationFrame(globeLoop);
+}
+function startGlobe() { renderCityChips(); if (!globeRaf) globeLoop(); }
+function stopGlobe() { cancelAnimationFrame(globeRaf); globeRaf = null; }
+function flyGlobeTo(i) {
+  cityIdx = i; const c = CITIES[i];
+  globeTween = d3.interpolate(globeRot, [-c.lng, -c.lat * .8, 0]); globeT = 0;
+  $('#cityPick').textContent = c.name; renderCityChips();
+}
+function renderCityChips() {
+  $('#cityChips').innerHTML = CITIES.map((c, i) => `<button class="chip${i === cityIdx ? ' on' : ''}" data-city="${i}">${c.name}</button>`).join('');
+}
+$('#cityChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-city]'); if (!b) return;
+  e.stopPropagation(); flyGlobeTo(Number(b.dataset.city));
+  const r = b.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, '#ff2d87', 12, 45);
+});
+$('#globe').addEventListener('click', () => flyGlobeTo((cityIdx + 1) % CITIES.length));
+function applyCity() {
+  const c = CITIES[cityIdx];
+  $('#city').value = `${c.name}, ${c.country}`;
+  state.spawn = c.name === 'Linz' ? DEFAULT_SPAWN : { lat: c.lat, lng: c.lng, label: `${c.name} city centre` };
+  if (!state.pos) me.setLatLng([state.spawn.lat, state.spawn.lng]);
+  map.setView([state.spawn.lat, state.spawn.lng], 14);
+  save();
+}
+setTimeout(() => flyGlobeTo(0), 300);
+
+/* ---------- camera on me ---------- */
+$('#locate').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, '#007AFF', 12, 45);
+  const z = Math.max(map.getZoom(), 16.5), off = (($('#card').classList.contains('show') ? $('#card').offsetHeight : 0) + 110 - 120) / 2;
+  map.flyTo(map.unproject(map.project(me.getLatLng(), z).add([0, off]), z), z, { duration: 1.2 });
+  spring(me.getElement()?.firstChild, .5);
+});
+
+/* ---------- Gemini everywhere ---------- */
+$('#gemini').addEventListener('click', () => { $('#gemPop').classList.toggle('open'); spring($('#gemini'), .8); });
+const SCAN_GEM = ['✦ Gemini is reading 974 real places…', '✦ Gemini is matching places to your profile…', '✦ Gemini is writing your missions…', '✦ Gemini is adding local tips…'];
+SCAN.splice(0, SCAN.length, ...SCAN_GEM);
+function gemLog(what) {
+  $('#gemModel').textContent = (state.model || 'gemini-3-flash-preview').replace('gemini-', 'Gemini ').replace('-preview', '').replace('-', ' ');
+  $('#gemLast').textContent = `${what} · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  spring($('#gemini'), .7);
+}
+const _generate = generate;
+generate = async function (append = false, focus = null) {
+  await _generate(append, focus);
+  if (state.model && state.model !== 'demo') {
+    gemLog(`${state.missions.length} missions generated`);
+    if (state.intro && !append) toast({ name: 'Gemini', avatar: '✦', bg: 'linear-gradient(135deg,#4285f4,#9b72cb,#d96570)' }, `<b class="gem">Gemini</b>: ${esc(state.intro)}`);
+  }
+};
+// mark Gemini-made missions in the card
+const _renderCard2 = renderCard;
+renderCard = function () {
+  _renderCard2();
+  const m = state.missions[sel];
+  const top = $('#card .mtop');
+  if (m && top && !m.quest && !String(m.id).startsWith('poi_') && !String(m.id).startsWith('demo_')) top.insertAdjacentHTML('beforeend', '');
+  if (m && top && m.ai !== false && !m.quest && !String(m.id).startsWith('poi_') && !String(m.id).startsWith('demo_'))
+    top.lastElementChild.insertAdjacentHTML('beforebegin', '<span class="aichip"><span class="gem">✦ Picked by Gemini</span></span>');
+  const v = $('#card .verdict.ok, #card .verdict.bad'); if (v && !v.textContent.includes('Gemini')) v.insertAdjacentHTML('afterbegin', '<b class="gem">✦ Gemini Vision · </b>');
+};
+gemLog('ready');
+
+/* ---------- boot ---------- */
+applyAvatar();
+if (state.pos) me.setLatLng([state.pos.lat, state.pos.lng]);
+fillProfile(state.profile);
+renderHud();
+// Every launch starts with the animated prologue (missions from last time stay on the map behind it).
+if (state.missions.length) renderAll(true);
+openOnboard(0);
+if (new URLSearchParams(location.search).has('demo') && !state.missions.length) loadDemo();
+</script>
+</body>
+</html>
